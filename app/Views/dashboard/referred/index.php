@@ -276,11 +276,13 @@
                                     </a>
                                     <?php helper('auth'); ?>
                                     <?php if (canDeleteJob()): ?>
-                                        <a href="<?= base_url('dashboard/referred/delete/' . $item['id']) ?>" 
-                                           onclick="return confirm('Are you sure you want to delete this dispatch item?')"
-                                           class="text-red-600 hover:text-red-900 p-1 rounded-full hover:bg-red-50">
-                                            <i class="fas fa-trash"></i>
-                                        </a>
+                                        <form action="<?= base_url('dashboard/referred/delete/' . $item['id']) ?>" method="post" class="inline-flex" onsubmit="return confirm('Are you sure you want to delete this dispatch item?')">
+                                            <?= csrf_field() ?>
+                                            <button type="submit"
+                                               class="text-red-600 hover:text-red-900 p-1 rounded-full hover:bg-red-50">
+                                                <i class="fas fa-trash"></i>
+                                            </button>
+                                        </form>
                                     <?php endif; ?>
                                 </div>
                             </td>

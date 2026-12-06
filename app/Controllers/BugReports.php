@@ -99,6 +99,10 @@ class BugReports extends BaseController
             return $adminCheck;
         }
 
+        if (!$this->validateScreenshot()) {
+            return redirect()->back()->withInput()->with('errors', $this->validator->getErrors());
+        }
+
         // Get user info from session
         $session = session();
         $userEmail = $session->get('user_email') ?? $session->get('email') ?? null;
@@ -214,6 +218,10 @@ class BugReports extends BaseController
             throw new \CodeIgniter\Exceptions\PageNotFoundException('Bug report not found');
         }
 
+        if (!$this->validateScreenshot()) {
+            return redirect()->back()->withInput()->with('errors', $this->validator->getErrors());
+        }
+
         // Handle file upload
         $screenshotPath = $bugReport['screenshot']; // Keep existing screenshot
         $screenshot = $this->request->getFile('screenshot');
@@ -301,18 +309,20 @@ class BugReports extends BaseController
             return $adminCheck;
         }
 
-        $filePath = WRITEPATH . 'uploads/bug_reports/' . $filename;
+        return $this->servePrivateImage(WRITEPATH . 'uploads/bug_reports', $filename);
+    }
 
-        if (!file_exists($filePath)) {
-            throw new \CodeIgniter\Exceptions\PageNotFoundException('File not found');
+    private function validateScreenshot(): bool
+    {
+        $screenshot = $this->request->getFile('screenshot');
+        if ($screenshot === null || $screenshot->getError() === UPLOAD_ERR_NO_FILE) {
+            return true;
         }
 
-        // Set appropriate headers
-        $mimeType = mime_content_type($filePath);
-        $this->response->setHeader('Content-Type', $mimeType);
-        $this->response->setHeader('Content-Disposition', 'inline; filename="' . $filename . '"');
-
-        return $this->response->setBody(file_get_contents($filePath));
+        return $this->validate([
+            'screenshot' => 'uploaded[screenshot]|max_size[screenshot,5120]|mime_in[screenshot,'
+                . implode(',', self::PRIVATE_IMAGE_TYPES) . ']',
+        ]);
     }
 
     /**

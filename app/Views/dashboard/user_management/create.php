@@ -297,7 +297,7 @@
                         <i class="fas fa-shield-alt text-purple-500 mt-0.5 flex-shrink-0"></i>
                         <div>
                             <div class="font-medium text-gray-900">Admin</div>
-                            <div class="text-gray-600 text-xs mt-1">Manage users, jobs, and inventory</div>
+                            <div class="text-gray-600 text-xs mt-1">Manage users and jobs</div>
                         </div>
                     </div>
                     <div class="flex items-start space-x-3 p-3 bg-white rounded-lg border border-gray-100">

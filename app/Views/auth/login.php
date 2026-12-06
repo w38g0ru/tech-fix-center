@@ -60,7 +60,7 @@ $config = config('App');
                     <input type="email" 
                            id="email" 
                            name="email" 
-                           value="<?= old('email') ?>"
+                           value="<?= esc(session('login_email') ?? '', 'attr') ?>"
                            required
                            class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:border-fuchsia-500"
                            placeholder="Enter your email">

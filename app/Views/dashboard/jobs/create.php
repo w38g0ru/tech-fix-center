@@ -3,512 +3,564 @@
 <?= $this->section('content') ?>
 
 <?php
-// Get user role information
-$userRole = session('access_level') ?? session('role') ?? 'guest';
-$isAdmin = in_array($userRole, ['admin', 'superadmin']);
+$categories = array_unique(array_column($deviceBrands, 'category'));
+$selectedCategory = old('device_category', '', false);
+$selectedBrand = old('brand_id', '', false);
+$deviceName = old('device_name', '', false);
+$customerMobile = old('walk_in_customer_mobile', '', false);
+$customerName = old('walk_in_customer_name', '', false);
+$defaultStatus = 'In Progress';
+$jobStatus = old('status', $defaultStatus);
+$selectedTechnician = old('technician_id', $defaultTechnicianId, false);
+$isReferral = $jobStatus === 'Referred to Service Center';
+$errors = session('errors') ?? [];
+$showOptions = $jobStatus !== $defaultStatus || $selectedTechnician !== $defaultTechnicianId || (float) old('charge', '0') !== 0.0
+    || array_intersect_key($errors, array_flip(['status', 'service_center_id', 'technician_id', 'charge']));
+$showPhotos = old('photo_description') || isset($errors['job_photos']) || isset($errors['photo_description']);
+$deviceControl = 'block min-h-11 w-full min-w-0 scroll-mb-24 scroll-mt-24 rounded-lg border border-slate-300 bg-white px-3 py-2 text-base text-slate-900 aria-[invalid=true]:border-red-500 sm:text-sm';
+$labelClass = 'mb-1.5 block text-sm font-medium text-slate-700';
+$requiredMark = '<span class="text-red-600" aria-hidden="true">*</span>';
+$invalidAttrs = static fn (string $field): string => isset($errors[$field])
+    ? 'aria-invalid="true" aria-describedby="create-error-' . esc($field, 'attr') . '"'
+    : '';
 ?>
 
-<!-- Welcome Section -->
-<div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6 mb-6">
-    <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-        <div class="flex items-center space-x-4">
-            <div class="w-12 h-12 bg-fuchsia-600 rounded-lg flex items-center justify-center">
-                <i class="fas fa-plus text-white text-xl"></i>
-            </div>
-            <div>
-                <div class="flex items-center space-x-3">
-                    <h1 class="text-2xl font-semibold text-gray-900">Create New Job</h1>
-                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium <?= $isAdmin ? 'bg-purple-100 text-purple-800' : 'bg-blue-100 text-blue-800' ?>">
-                        <i class="fas <?= $isAdmin ? 'fa-crown' : 'fa-user' ?> mr-1"></i>
-                        <?= ucfirst($userRole) ?> Access
-                    </span>
-                </div>
-                <p class="text-sm text-gray-600">
-                    Create a new repair job and assign it to technicians
-                </p>
-            </div>
-        </div>
-        <div class="flex items-center justify-start lg:justify-end gap-2">
-            <a href="<?= base_url('dashboard/jobs') ?>"
-               class="inline-flex items-center justify-center min-w-0 px-4 py-2 bg-gray-600 text-white text-sm font-semibold rounded-lg hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-gray-500 focus:ring-offset-2 transition-all duration-200 shadow-sm"
-               title="Back to Jobs">
-                <i class="fas fa-arrow-left text-sm"></i>
-                <span class="hidden md:inline md:ml-2 whitespace-nowrap">Back to Jobs</span>
-            </a>
-        </div>
+<div class="mx-auto max-w-5xl">
+    <div class="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+        <a href="<?= base_url('dashboard/jobs') ?>" class="inline-flex min-h-11 items-center gap-2 rounded-md text-sm font-medium text-slate-600 hover:text-blue-700">
+            <span aria-hidden="true">←</span> Back to Jobs
+        </a>
+        <p class="text-xs text-slate-500"><span class="text-red-600" aria-hidden="true">*</span> Required fields</p>
     </div>
-</div>
 
-<div class="w-full">
-    <div class="bg-white shadow-xl rounded-2xl border border-gray-100">
-        <form action="<?= base_url('dashboard/jobs/store') ?>" method="POST" enctype="multipart/form-data" class="p-6 lg:p-8 space-y-8">
-            <?= csrf_field() ?>
-            
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <!-- Customer Selection -->
-                <div>
-                    <label for="customer_type" class="block text-sm font-medium text-gray-700 mb-2">
-                        Customer Type <span class="text-red-500">*</span>
-                    </label>
-                    <select id="customer_type"
-                            name="customer_type"
-                            onchange="toggleCustomerFields()"
-                            required
-                            class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-primary-500 focus:border-primary-500">
-                        <option value="">Select Customer Type</option>
-                        <option value="existing" <?= old('customer_type') === 'existing' ? 'selected' : '' ?>>Existing Customer</option>
-                        <option value="walk_in" <?= old('customer_type') === 'walk_in' ? 'selected' : '' ?>>Walk-in Customer</option>
-                    </select>
+    <?php if ($error = session('error')): ?>
+        <p role="alert" class="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"><?= esc($error) ?></p>
+    <?php endif; ?>
 
-                    <!-- Existing Customer Selection -->
-                    <div id="existing_customer_field" class="mt-3 hidden">
-                        <label for="user_id" class="block text-sm font-medium text-gray-700 mb-2">
-                            Select Customer
-                        </label>
-                        <select id="user_id"
-                                name="user_id"
-                                class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-primary-500 focus:border-primary-500 <?= session('errors.user_id') ? 'border-red-500' : '' ?>">
-                            <option value="">Select a customer</option>
-                            <?php if (!empty($users)): ?>
-                                <?php foreach ($users as $user): ?>
-                                    <option value="<?= $user['id'] ?>" <?= old('user_id') == $user['id'] ? 'selected' : '' ?>>
-                                        <?= esc($user['name']) ?>
-                                        <?php if (!empty($user['mobile_number'])): ?>
-                                            - <?= esc($user['mobile_number']) ?>
-                                        <?php endif; ?>
-                                        (<?= esc($user['user_type']) ?>)
-                                    </option>
-                                <?php endforeach; ?>
-                            <?php endif; ?>
-                        </select>
-                        <?php if (session('errors.user_id')): ?>
-                            <p class="mt-1 text-sm text-red-600"><?= session('errors.user_id') ?></p>
-                        <?php endif; ?>
+    <?php if ($errors): ?>
+        <div id="job_create_errors" role="alert" tabindex="-1" class="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+            <p class="font-semibold">Check these fields</p>
+            <ul class="mt-1 space-y-1">
+                <?php foreach ($errors as $field => $message): ?>
+                    <li id="create-error-<?= esc($field, 'attr') ?>">
+                        <a href="#<?= esc($field, 'attr') ?>" class="underline underline-offset-2"><?= esc($message) ?></a>
+                    </li>
+                <?php endforeach; ?>
+            </ul>
+        </div>
+    <?php endif; ?>
+
+    <form id="job_create_form" action="<?= base_url('dashboard/jobs/store') ?>" method="POST" enctype="multipart/form-data"
+          class="rounded-xl border border-slate-200 bg-white shadow-sm">
+        <?= csrf_field() ?>
+
+        <section aria-labelledby="customer_title" class="grid gap-4 px-4 py-5 sm:px-6 md:grid-cols-[9rem_minmax(0,1fr)] md:gap-6 md:py-6">
+            <h2 id="customer_title" class="font-semibold text-slate-900">Customer</h2>
+            <div class="grid items-start gap-4 sm:grid-cols-2">
+                <input type="hidden" name="customer_type" value="walk_in">
+                <div class="min-w-0">
+                    <label for="walk_in_customer_mobile" class="<?= $labelClass ?>">Mobile number</label>
+                    <div class="flex gap-2">
+                        <input id="walk_in_customer_mobile" name="walk_in_customer_mobile" type="tel" inputmode="tel"
+                               autocomplete="tel" maxlength="20" placeholder="e.g. 9841234567"
+                               value="<?= is_string($customerMobile) ? esc($customerMobile, 'attr') : '' ?>" class="<?= $deviceControl ?>"
+                               <?= $invalidAttrs('walk_in_customer_mobile') ?>>
+                        <button id="check_customer_mobile" type="button" data-url="<?= base_url('dashboard/jobs/customer-lookup') ?>"
+                                class="btn btn-outline min-h-11 shrink-0 disabled:opacity-60">Check</button>
                     </div>
-
-                    <!-- Walk-in Customer Details -->
-                    <div id="walk_in_customer_field" class="mt-3 hidden">
-                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            <!-- Walk-in Customer Name -->
-                            <div>
-                                <label for="walk_in_customer_name" class="block text-sm font-medium text-gray-700 mb-2">
-                                    Customer Name (Optional)
-                                </label>
-                                <input type="text"
-                                       id="walk_in_customer_name"
-                                       name="walk_in_customer_name"
-                                       value="<?= old('walk_in_customer_name') ?>"
-                                       placeholder="e.g., रमेश श्रेष्ठ"
-                                       class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-primary-500 focus:border-primary-500 <?= session('errors.walk_in_customer_name') ? 'border-red-500' : '' ?>">
-                                <?php if (session('errors.walk_in_customer_name')): ?>
-                                    <p class="mt-1 text-sm text-red-600"><?= session('errors.walk_in_customer_name') ?></p>
-                                <?php endif; ?>
-                            </div>
-
-                            <!-- Walk-in Customer Mobile -->
-                            <div>
-                                <label for="walk_in_customer_mobile" class="block text-sm font-medium text-gray-700 mb-2">
-                                    Mobile Number (Optional)
-                                </label>
-                                <input type="tel"
-                                       id="walk_in_customer_mobile"
-                                       name="walk_in_customer_mobile"
-                                       value="<?= old('walk_in_customer_mobile') ?>"
-                                       placeholder="e.g., 9841234567"
-                                       class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-primary-500 focus:border-primary-500 <?= session('errors.walk_in_customer_mobile') ? 'border-red-500' : '' ?>">
-                                <?php if (session('errors.walk_in_customer_mobile')): ?>
-                                    <p class="mt-1 text-sm text-red-600"><?= session('errors.walk_in_customer_mobile') ?></p>
-                                <?php endif; ?>
-                            </div>
-                        </div>
-
-                        <p class="mt-3 text-sm text-gray-500">
-                            <i class="fas fa-info-circle mr-1"></i>
-                            Both fields are optional. Leave name blank to show "Walk-in Customer" only.
-                        </p>
-                    </div>
+                    <p id="customer_lookup_status" role="status" class="mt-1.5 text-sm text-slate-600" hidden></p>
+                    <button id="enter_customer_name" type="button" class="mt-1 rounded-md py-2 text-sm font-medium text-blue-700 hover:underline" hidden>
+                        Enter name manually
+                    </button>
                 </div>
-
-                <!-- Technician Assignment -->
-                <div>
-                    <label for="technician_id" class="block text-sm font-medium text-gray-700 mb-2">
-                        Assign Technician
+                <div id="walk_in_name_field" class="min-w-0">
+                    <label for="walk_in_customer_name" class="<?= $labelClass ?>">Customer name
+                        <span id="customer_name_required" class="text-red-600" aria-hidden="true" hidden>*</span>
                     </label>
-                    <select id="technician_id" 
-                            name="technician_id" 
-                            class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-primary-500 focus:border-primary-500 <?= session('errors.technician_id') ? 'border-red-500' : '' ?>">
-                        <option value="">Assign later</option>
-                        <?php if (!empty($technicians)): ?>
-                            <?php foreach ($technicians as $technician): ?>
-                                <option value="<?= $technician['id'] ?>" <?= old('technician_id') == $technician['id'] ? 'selected' : '' ?>>
-                                    <?= esc($technician['full_name']) ?>
-                                    <?php if (isset($technician['active_jobs'])): ?>
-                                        (<?= $technician['active_jobs'] ?> active jobs)
-                                    <?php endif; ?>
-                                </option>
+                    <input id="walk_in_customer_name" name="walk_in_customer_name" type="text" list="walk_in_customer_names"
+                           autocomplete="name" maxlength="100" value="<?= is_string($customerName) ? esc($customerName, 'attr') : '' ?>"
+                           class="<?= $deviceControl ?>" <?= $invalidAttrs('walk_in_customer_name') ?>>
+                    <datalist id="walk_in_customer_names"></datalist>
+                </div>
+            </div>
+        </section>
+
+        <section aria-labelledby="device_details_title" class="grid gap-4 border-t border-slate-200 px-4 py-5 sm:px-6 md:grid-cols-[9rem_minmax(0,1fr)] md:gap-6 md:py-6">
+            <h2 id="device_details_title" class="font-semibold text-slate-900">Device</h2>
+            <div class="grid gap-4 sm:grid-cols-2">
+                <div class="min-w-0">
+                    <label for="device_category" class="<?= $labelClass ?>">Category</label>
+                    <div class="flex gap-2">
+                        <select id="device_category" name="device_category" class="<?= $deviceControl ?>">
+                            <option value="">Select a category</option>
+                            <?php foreach ($categories as $category): ?>
+                                <option value="<?= esc($category, 'attr') ?>" <?= $selectedCategory === $category ? 'selected' : '' ?>><?= esc($category) ?></option>
                             <?php endforeach; ?>
-                        <?php endif; ?>
-                    </select>
-                    <?php if (session('errors.technician_id')): ?>
-                        <p class="mt-1 text-sm text-red-600"><?= session('errors.technician_id') ?></p>
-                    <?php endif; ?>
-                    <p class="mt-1 text-sm text-gray-500">Optional - Assign to available technician</p>
+                        </select>
+                        <button id="add_device_option" type="button" aria-label="Add a category or brand" title="Add a category or brand" aria-haspopup="dialog"
+                                class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-blue-200 bg-blue-50 text-xl text-blue-700 transition-colors hover:bg-blue-100">
+                            <span aria-hidden="true">+</span>
+                        </button>
+                    </div>
                 </div>
-            </div>
-
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <!-- Device Name -->
-                <div>
-                    <label for="device_name" class="block text-sm font-medium text-gray-700 mb-2">
-                        Device Name
+                <div class="min-w-0">
+                    <label for="brand_id" class="<?= $labelClass ?>">
+                        Brand <span id="brand_required" class="text-red-600" aria-hidden="true" hidden>*</span>
                     </label>
-                    <input type="text" 
-                           id="device_name" 
-                           name="device_name" 
-                           value="<?= old('device_name') ?>"
-                           placeholder="e.g., iPhone 12, Samsung Galaxy S21"
-                           class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-primary-500 focus:border-primary-500 <?= session('errors.device_name') ? 'border-red-500' : '' ?>">
-                    <?php if (session('errors.device_name')): ?>
-                        <p class="mt-1 text-sm text-red-600"><?= session('errors.device_name') ?></p>
-                    <?php endif; ?>
-                </div>
-
-                <!-- Serial Number -->
-                <div>
-                    <label for="serial_number" class="block text-sm font-medium text-gray-700 mb-2">
-                        Serial Number
-                    </label>
-                    <input type="text" 
-                           id="serial_number" 
-                           name="serial_number" 
-                           value="<?= old('serial_number') ?>"
-                           placeholder="Device serial number or IMEI"
-                           class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-primary-500 focus:border-primary-500 <?= session('errors.serial_number') ? 'border-red-500' : '' ?>">
-                    <?php if (session('errors.serial_number')): ?>
-                        <p class="mt-1 text-sm text-red-600"><?= session('errors.serial_number') ?></p>
-                    <?php endif; ?>
-                </div>
-            </div>
-
-            <!-- Problem Description -->
-            <div>
-                <label for="problem" class="block text-sm font-medium text-gray-700 mb-2">
-                    Problem Description
-                </label>
-                <textarea id="problem" 
-                          name="problem" 
-                          rows="4"
-                          placeholder="Describe the issue with the device..."
-                          class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-primary-500 focus:border-primary-500 <?= session('errors.problem') ? 'border-red-500' : '' ?>"><?= old('problem') ?></textarea>
-                <?php if (session('errors.problem')): ?>
-                    <p class="mt-1 text-sm text-red-600"><?= session('errors.problem') ?></p>
-                <?php endif; ?>
-                <p class="mt-1 text-sm text-gray-500">Detailed description of the problem or repair needed</p>
-            </div>
-
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <!-- Job Status -->
-                <div>
-                    <label for="status" class="block text-sm font-medium text-gray-700 mb-2">
-                        Initial Status <span class="text-red-500">*</span>
-                    </label>
-                    <select id="status"
-                            name="status"
-                            required
-                            class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-primary-500 focus:border-primary-500 <?= session('errors.status') ? 'border-red-500' : '' ?>">
-                        <option value="">Select status</option>
-                        <option value="Pending" <?= old('status') === 'Pending' ? 'selected' : '' ?>>Pending</option>
-                        <option value="In Progress" <?= old('status') === 'In Progress' ? 'selected' : '' ?>>In Progress</option>
-                        <option value="Parts Pending" <?= old('status') === 'Parts Pending' ? 'selected' : '' ?>>Parts Pending</option>
-                        <option value="Referred to Service Center" <?= old('status') === 'Referred to Service Center' ? 'selected' : '' ?>>Referred to Service Center</option>
-                        <option value="Ready to Dispatch to Customer" <?= old('status') === 'Ready to Dispatch to Customer' ? 'selected' : '' ?>>Ready to Dispatch to Customer</option>
-                        <option value="Returned" <?= old('status') === 'Returned' ? 'selected' : '' ?>>Returned</option>
-                        <option value="Completed" <?= old('status') === 'Completed' ? 'selected' : '' ?>>Completed</option>
-                    </select>
-                    <?php if (session('errors.status')): ?>
-                        <p class="mt-1 text-sm text-red-600"><?= session('errors.status') ?></p>
-                    <?php endif; ?>
-                    <p class="mt-1 text-sm text-gray-500">Most jobs start as "Pending"</p>
-                </div>
-
-                <!-- Charge -->
-                <div>
-                    <label for="charge" class="block text-sm font-medium text-gray-700 mb-2">
-                        Repair Charge (NPR)
-                    </label>
-                    <input type="number"
-                           id="charge"
-                           name="charge"
-                           value="<?= old('charge', '0.00') ?>"
-                           min="0"
-                           step="0.01"
-                           placeholder="0.00"
-                           class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-primary-500 focus:border-primary-500 <?= session('errors.charge') ? 'border-red-500' : '' ?>">
-                    <?php if (session('errors.charge')): ?>
-                        <p class="mt-1 text-sm text-red-600"><?= session('errors.charge') ?></p>
-                    <?php endif; ?>
-                    <p class="mt-1 text-sm text-gray-500">Estimated or final repair cost</p>
-                </div>
-            </div>
-
-            <!-- Expected Return Date (Always Required) -->
-            <div class="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
-                <div class="flex items-center mb-3">
-                    <i class="fas fa-calendar-check text-yellow-600 mr-2"></i>
-                    <h3 class="text-sm font-medium text-yellow-900">Expected Return Date</h3>
-                </div>
-                <div>
-                    <label for="expected_return_date" class="block text-sm font-medium text-gray-700 mb-2">
-                        Expected Return Date <span class="text-red-500">*</span>
-                    </label>
-                    <input type="date" id="expected_return_date" name="expected_return_date" value="<?= old('expected_return_date') ?>"
-                           required
-                           class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-primary-500 focus:border-primary-500 <?= session('errors.expected_return_date') ? 'border-red-500' : '' ?>">
-                    <?php if (session('errors.expected_return_date')): ?>
-                        <p class="mt-1 text-sm text-red-600"><?= session('errors.expected_return_date') ?></p>
-                    <?php endif; ?>
-                    <p class="mt-1 text-sm text-yellow-700 font-medium">⚠️ This field is required for all jobs regardless of status</p>
-                </div>
-            </div>
-
-            <!-- Service Center Selection (shown when status is "Referred to Service Center") -->
-            <div id="service_center_section" class="bg-blue-50 border border-blue-200 rounded-lg p-4" style="display: none;">
-                <div class="flex items-center mb-3">
-                    <i class="fas fa-building text-blue-600 mr-2"></i>
-                    <h3 class="text-sm font-medium text-blue-900">Service Center Assignment</h3>
-                </div>
-                <div>
-                    <label for="service_center_id" class="block text-sm font-medium text-gray-700 mb-2">
-                        Service Center Name <span class="text-red-500">*</span>
-                    </label>
-                    <select id="service_center_id" name="service_center_id" class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-primary-500 focus:border-primary-500">
-                        <option value="">Select Service Center</option>
-                        <?php foreach ($serviceCenters as $center): ?>
-                            <option value="<?= esc($center['id']) ?>" <?= old('service_center_id') == $center['id'] ? 'selected' : '' ?>><?= esc($center['name']) ?></option>
+                    <select id="brand_id" name="brand_id" class="<?= $deviceControl ?> disabled:bg-slate-50 disabled:text-slate-500" <?= $invalidAttrs('brand_id') ?>>
+                        <option value="">Select a brand</option>
+                        <?php foreach ($deviceBrands as $brand): ?>
+                            <option value="<?= esc($brand['id'], 'attr') ?>" data-category="<?= esc($brand['category'], 'attr') ?>"
+                                    <?= (string) $brand['id'] === $selectedBrand && $brand['category'] === $selectedCategory ? 'selected' : '' ?>><?= esc($brand['brand']) ?></option>
                         <?php endforeach; ?>
                     </select>
-                    <p class="mt-1 text-sm text-blue-700">Required when referring job to service center</p>
+                </div>
+                <div class="min-w-0">
+                    <label for="device_name" class="<?= $labelClass ?>">Device name <?= $requiredMark ?></label>
+                    <input type="text" id="device_name" name="device_name" required maxlength="100" pattern=".*\S.*"
+                           value="<?= is_string($deviceName) ? esc($deviceName, 'attr') : '' ?>" placeholder="e.g. Galaxy S24 Ultra"
+                           class="<?= $deviceControl ?>" <?= $invalidAttrs('device_name') ?>>
+                </div>
+                <div class="min-w-0">
+                    <label for="serial_number" class="<?= $labelClass ?>">IMEI / serial number</label>
+                    <input id="serial_number" name="serial_number" type="text" maxlength="100" value="<?= old('serial_number', '', 'attr') ?>"
+                           class="<?= $deviceControl ?>" <?= $invalidAttrs('serial_number') ?>>
+                </div>
+                <div class="min-w-0 sm:col-span-2">
+                    <label for="problem" class="<?= $labelClass ?>">Problem description</label>
+                    <textarea id="problem" name="problem" rows="2" placeholder="e.g. The device shuts down while charging"
+                              class="<?= $deviceControl ?>" <?= $invalidAttrs('problem') ?>><?= old('problem') ?></textarea>
                 </div>
             </div>
+        </section>
 
-            <!-- Job Photos -->
-            <div class="bg-blue-50 border border-blue-200 rounded-lg p-4">
-                <div class="flex items-center mb-3">
-                    <i class="fas fa-camera text-blue-600 mr-2"></i>
-                    <h3 class="text-sm font-medium text-blue-900">Job Photoproofs</h3>
+        <section aria-labelledby="job_details_title" class="grid gap-4 border-t border-slate-200 px-4 py-5 sm:px-6 md:grid-cols-[9rem_minmax(0,1fr)] md:gap-6 md:py-6">
+            <h2 id="job_details_title" class="font-semibold text-slate-900">Job details</h2>
+            <div class="space-y-3">
+                <div class="mb-4 max-w-xs">
+                    <label for="expected_return_date" class="<?= $labelClass ?>">Expected return date <?= $requiredMark ?></label>
+                    <input id="expected_return_date" name="expected_return_date" type="date" required
+                           value="<?= old('expected_return_date', $defaultReturnDate, 'attr') ?>" class="<?= $deviceControl ?>" <?= $invalidAttrs('expected_return_date') ?>>
                 </div>
-                <p class="text-sm text-blue-700 mb-3">Upload photos of the device before starting repair work</p>
 
-                <div class="space-y-3">
-                    <div>
-                        <label class="block text-sm font-medium text-blue-900 mb-2">Upload Photos</label>
-                        <div class="flex items-center justify-center w-full">
-                            <label for="job_photos" class="flex flex-col items-center justify-center w-full h-32 border-2 border-blue-300 border-dashed rounded-lg cursor-pointer bg-blue-50 hover:bg-blue-100">
-                                <div class="flex flex-col items-center justify-center pt-5 pb-6">
-                                    <i class="fas fa-camera text-blue-400 text-2xl mb-2"></i>
-                                    <p class="mb-2 text-sm text-blue-600"><span class="font-semibold">Click to upload</span> or drag and drop</p>
-                                    <p class="text-xs text-blue-500">PNG, JPG, GIF up to 5MB each</p>
-                                </div>
-                                <input id="job_photos"
-                                       name="job_photos[]"
-                                       type="file"
-                                       multiple
-                                       accept="image/*"
-                                       onchange="previewJobPhotos(this)"
-                                       class="hidden" />
-                            </label>
+                <details class="group rounded-lg border border-slate-200" <?= $showOptions ? 'open' : '' ?>>
+                    <summary class="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">
+                        Status, technician and charge
+                        <span class="text-slate-500 group-open:rotate-180" aria-hidden="true">⌄</span>
+                    </summary>
+                    <div class="grid gap-4 border-t border-slate-200 p-3 sm:grid-cols-2 sm:p-4">
+                        <div class="min-w-0">
+                            <label for="status" class="<?= $labelClass ?>">Initial status <?= $requiredMark ?></label>
+                            <select id="status" name="status" required class="<?= $deviceControl ?>" <?= $invalidAttrs('status') ?>>
+                                <?php foreach ($jobStatuses as $status): ?>
+                                    <option value="<?= esc($status, 'attr') ?>" <?= $jobStatus === $status ? 'selected' : '' ?>><?= esc($status) ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                        <div id="service_center_section" class="min-w-0" <?= $isReferral ? '' : 'hidden' ?>>
+                            <label for="service_center_id" class="<?= $labelClass ?>">Service center <?= $requiredMark ?></label>
+                            <select id="service_center_id" name="service_center_id" class="<?= $deviceControl ?>"
+                                    <?= $isReferral ? 'required' : 'disabled' ?> <?= $invalidAttrs('service_center_id') ?>>
+                                <option value="">Select a service center</option>
+                                <?php foreach ($serviceCenters as $center): ?>
+                                    <option value="<?= esc($center['id'], 'attr') ?>" <?= old('service_center_id') == $center['id'] ? 'selected' : '' ?>><?= esc($center['name']) ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                        <div class="min-w-0">
+                            <label for="technician_id" class="<?= $labelClass ?>">Technician</label>
+                            <select id="technician_id" name="technician_id" class="<?= $deviceControl ?>" <?= $invalidAttrs('technician_id') ?>>
+                                <option value="" <?= $selectedTechnician === '' ? 'selected' : '' ?>>Assign later</option>
+                                <?php foreach ($technicians as $technician): ?>
+                                    <?php $activeJobs = (int) $technician['active_jobs']; ?>
+                                    <option value="<?= esc($technician['id'], 'attr') ?>" <?= (string) $technician['id'] === $selectedTechnician ? 'selected' : '' ?>>
+                                        <?= esc($technician['full_name']) ?> (<?= $activeJobs ?> active <?= $activeJobs === 1 ? 'job' : 'jobs' ?>)
+                                    </option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                        <div class="min-w-0">
+                            <label for="charge" class="<?= $labelClass ?>">Repair charge (NPR)</label>
+                            <input id="charge" name="charge" type="number" min="0" step="0.01"
+                                   value="<?= old('charge', '0.00', 'attr') ?>" class="<?= $deviceControl ?>" <?= $invalidAttrs('charge') ?>>
                         </div>
                     </div>
+                </details>
 
-                    <!-- Photo Preview -->
-                    <div id="job_photo_preview" class="hidden">
-                        <label class="block text-sm font-medium text-blue-900 mb-2">Selected Photos</label>
-                        <div id="job_preview_container" class="grid grid-cols-2 md:grid-cols-4 gap-2"></div>
+                <details class="group rounded-lg border border-slate-200" <?= $showPhotos ? 'open' : '' ?>>
+                    <summary class="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">
+                        <span>Add photos <span class="font-normal text-slate-500">(optional)</span></span>
+                        <span class="text-slate-500 group-open:rotate-180" aria-hidden="true">⌄</span>
+                    </summary>
+                    <div class="space-y-4 border-t border-slate-200 p-3 sm:p-4">
+                        <div>
+                            <label for="job_photos" class="<?= $labelClass ?>">Photos</label>
+                            <input id="job_photos" name="job_photos[]" type="file" multiple accept="image/*"
+                                   class="<?= $deviceControl ?> text-sm file:mr-2 file:rounded-md file:border-0 file:bg-slate-100 file:px-2 file:py-1 file:font-medium file:text-slate-700"
+                                   <?= $invalidAttrs('job_photos') ?>>
+                            <p class="mt-1 text-xs text-slate-500">Up to 5 MB per image.</p>
+                            <ul id="job_photo_preview" class="mt-3 space-y-2" hidden></ul>
+                        </div>
+                        <div>
+                            <label for="photo_description" class="<?= $labelClass ?>">Photo description</label>
+                            <textarea id="photo_description" name="photo_description" rows="2" maxlength="255"
+                                      class="<?= $deviceControl ?>" <?= $invalidAttrs('photo_description') ?>><?= old('photo_description') ?></textarea>
+                        </div>
                     </div>
-
-                    <!-- Photo Description -->
-                    <div>
-                        <label for="photo_description" class="block text-sm font-medium text-blue-900 mb-1">Photo Description</label>
-                        <textarea id="photo_description"
-                                  name="photo_description"
-                                  rows="2"
-                                  placeholder="Describe the condition of the device..."
-                                  class="w-full px-3 py-2 text-sm border border-blue-300 rounded-md focus:outline-none focus:ring-blue-500 focus:border-blue-500"></textarea>
-                    </div>
-                </div>
+                </details>
             </div>
+        </section>
 
-            <!-- Quick Actions -->
-            <div class="bg-gray-50 p-4 rounded-lg">
-                <h3 class="text-sm font-medium text-gray-900 mb-3">Quick Actions</h3>
-                <div class="flex flex-wrap gap-2">
-                    <button type="button"
-                            onclick="document.getElementById('status').value='Pending'"
-                            class="inline-flex items-center px-3 py-1 text-xs bg-yellow-100 text-yellow-800 rounded-full hover:bg-yellow-200 transition-colors duration-200 font-medium">
-                        Set as Pending
-                    </button>
-                    <button type="button"
-                            onclick="document.getElementById('device_name').value='iPhone'; document.getElementById('problem').value='Screen replacement needed'"
-                            class="inline-flex items-center px-3 py-1 text-xs bg-blue-100 text-blue-800 rounded-full hover:bg-blue-200 transition-colors duration-200 font-medium">
-                        iPhone Template
-                    </button>
-                    <button type="button"
-                            onclick="document.getElementById('device_name').value='Samsung Galaxy'; document.getElementById('problem').value='Battery replacement needed'"
-                            class="inline-flex items-center px-3 py-1 text-xs bg-green-100 text-green-800 rounded-full hover:bg-green-200 transition-colors duration-200 font-medium">
-                        Samsung Template
-                    </button>
-                </div>
-            </div>
-
-            <!-- Form Actions -->
-            <div class="flex items-center justify-end gap-2 pt-6 border-t border-gray-200">
-                <a href="<?= base_url('dashboard/jobs') ?>"
-                   class="inline-flex items-center justify-center min-w-0 px-3 py-2 bg-gray-600 text-white text-sm font-medium rounded-lg hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-gray-500 focus:ring-offset-2 transition-colors duration-200"
-                   title="Cancel and Return">
-                    <i class="fas fa-times text-sm"></i>
-                    <span class="hidden md:inline md:ml-2 whitespace-nowrap">Cancel</span>
-                </a>
-                <button type="submit"
-                        class="inline-flex items-center justify-center min-w-0 px-4 py-2 bg-fuchsia-600 text-white text-sm font-semibold rounded-lg hover:bg-fuchsia-700 focus:outline-none focus:ring-2 focus:ring-fuchsia-500 focus:ring-offset-2 transition-all duration-200 shadow-sm"
-                        title="Create New Job">
-                    <i class="fas fa-save text-sm"></i>
-                    <span class="hidden md:inline md:ml-2 whitespace-nowrap">Create Job</span>
-                </button>
-            </div>
-        </form>
-    </div>
+        <div class="sticky bottom-0 z-10 flex flex-wrap items-center justify-end gap-2 rounded-b-xl border-t border-slate-200 bg-white p-3 sm:px-6">
+            <a href="<?= base_url('dashboard/jobs') ?>" class="btn btn-outline min-h-11">Cancel</a>
+            <button type="submit" class="btn min-h-11 flex-1 bg-blue-600 text-white hover:bg-blue-700 sm:flex-none">Create job</button>
+        </div>
+    </form>
 </div>
 
+<dialog id="device_option_dialog" aria-labelledby="device_option_title" aria-describedby="device_option_description"
+        class="m-auto w-11/12 max-w-md rounded-xl border border-slate-200 bg-white p-0 shadow-xl backdrop:bg-slate-900/40">
+    <form id="device_option_form" action="<?= base_url('dashboard/jobs/device-brands') ?>" method="post" class="p-5 sm:p-6">
+        <?= csrf_field() ?>
+        <div class="mb-5 flex items-start justify-between gap-3">
+            <div>
+                <h2 id="device_option_title" class="text-lg font-semibold text-slate-900">Add a category or brand</h2>
+                <p id="device_option_description" class="mt-1 text-sm text-slate-600">Choose an existing category or type a new one, then enter its brand.</p>
+            </div>
+            <button type="button" data-close-device-option aria-label="Close" class="rounded-md p-2 text-slate-500 hover:bg-slate-100">
+                <i class="fas fa-times" aria-hidden="true"></i>
+            </button>
+        </div>
+        <div class="space-y-4">
+            <div>
+                <label for="new_device_category" class="mb-2 block text-sm font-medium text-slate-700">Category</label>
+                <input id="new_device_category" name="category" type="text" list="device_category_options" required maxlength="100"
+                       pattern=".*\S.*" class="<?= $deviceControl ?>" placeholder="e.g. Tablet">
+                <datalist id="device_category_options">
+                    <?php foreach ($categories as $category): ?>
+                        <option value="<?= esc($category, 'attr') ?>"></option>
+                    <?php endforeach; ?>
+                </datalist>
+            </div>
+            <div>
+                <label for="new_device_brand" class="mb-2 block text-sm font-medium text-slate-700">Brand</label>
+                <input id="new_device_brand" name="brand" type="text" required maxlength="100" pattern=".*\S.*"
+                       class="<?= $deviceControl ?>" placeholder="e.g. Samsung">
+            </div>
+        </div>
+        <p id="device_option_error" role="alert" class="mt-3 text-sm text-red-600" hidden></p>
+        <div class="mt-6 flex flex-wrap justify-end gap-2">
+            <button type="button" data-close-device-option class="btn btn-outline h-11">Cancel</button>
+            <button type="submit" class="btn h-11 bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-60">Save and select</button>
+        </div>
+    </form>
+</dialog>
+
 <script>
-// Toggle customer fields based on customer type selection
-function toggleCustomerFields() {
-    const customerType = document.getElementById('customer_type').value;
-    const existingField = document.getElementById('existing_customer_field');
-    const walkInField = document.getElementById('walk_in_customer_field');
-    const userIdSelect = document.getElementById('user_id');
-    const walkInInput = document.getElementById('walk_in_customer_name');
+(() => {
+    const category = document.getElementById('device_category');
+    const brand = document.getElementById('brand_id');
+    const brandRequired = document.getElementById('brand_required');
+    const brandPlaceholder = brand.options[0];
+    const brandOptions = Array.from(brand.options).slice(1);
+    const addButton = document.getElementById('add_device_option');
+    const dialog = document.getElementById('device_option_dialog');
+    const form = document.getElementById('device_option_form');
+    const saveButton = form.querySelector('[type="submit"]');
+    const error = document.getElementById('device_option_error');
+    const categoryOptions = document.getElementById('device_category_options');
+    const newCategory = document.getElementById('new_device_category');
+    const newBrand = document.getElementById('new_device_brand');
+    const sortByLabel = (first, second) => first.text.localeCompare(second.text);
 
-    // Hide both fields initially
-    existingField.classList.add('hidden');
-    walkInField.classList.add('hidden');
-
-    // Clear values
-    userIdSelect.value = '';
-    walkInInput.value = '';
-    document.getElementById('walk_in_customer_mobile').value = '';
-
-    // Show appropriate field based on selection
-    if (customerType === 'existing') {
-        existingField.classList.remove('hidden');
-        userIdSelect.required = true;
-        walkInInput.required = false;
-    } else if (customerType === 'walk_in') {
-        walkInField.classList.remove('hidden');
-        userIdSelect.required = false;
-        walkInInput.required = false;
-    } else {
-        userIdSelect.required = false;
-        walkInInput.required = false;
+    function showBrands(selectedId = '') {
+        const options = brandOptions.filter(option => option.dataset.category === category.value);
+        brandPlaceholder.textContent = category.value ? 'Select a brand' : 'Select a category first';
+        brand.replaceChildren(brandPlaceholder, ...options);
+        brand.value = selectedId;
+        brand.disabled = category.value === '';
+        brand.required = !brand.disabled;
+        brandRequired.hidden = !brand.required;
     }
-}
 
-// Toggle service center field based on job status
-function toggleDispatchFields() {
-    const status = document.getElementById('status').value;
+    showBrands(brand.value);
+    category.addEventListener('change', () => showBrands());
+
+    addButton.addEventListener('click', () => {
+        newCategory.value = category.value;
+        newBrand.value = '';
+        error.hidden = true;
+        dialog.showModal();
+        (category.value ? newBrand : newCategory).focus();
+    });
+
+    dialog.querySelectorAll('[data-close-device-option]').forEach(button => {
+        button.addEventListener('click', () => {
+            if (!saveButton.disabled) dialog.close();
+        });
+    });
+    dialog.addEventListener('cancel', event => {
+        if (saveButton.disabled) event.preventDefault();
+    });
+
+    form.addEventListener('submit', async event => {
+        event.preventDefault();
+        if (saveButton.disabled) return;
+
+        const failureMessage = 'Could not save the device option. Please try again.';
+        saveButton.disabled = true;
+        saveButton.textContent = 'Saving…';
+        error.hidden = true;
+
+        try {
+            const response = await fetch(form.action, {
+                method: 'POST',
+                body: new FormData(form),
+                headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
+            });
+            if (response.redirected || response.status === 403) {
+                throw new Error('The form session expired. Reload the page before adding a device option.');
+            }
+            if (!response.headers.get('content-type')?.includes('application/json')) {
+                throw new Error(failureMessage);
+            }
+            const result = await response.json();
+            if (result.csrfHash) {
+                for (const formId of ['job_create_form', 'device_option_form']) {
+                    document.getElementById(formId).elements[<?= json_encode(csrf_token()) ?>].value = result.csrfHash;
+                }
+            }
+            if (!response.ok) throw new Error(result.message || failureMessage);
+
+            const entry = result.deviceBrand;
+            if (!Array.from(category.options).some(option => option.value === entry.category)) {
+                const categories = Array.from(category.options).slice(1);
+                categories.push(new Option(entry.category, entry.category));
+                categories.sort(sortByLabel);
+                category.replaceChildren(category.options[0], ...categories);
+                categoryOptions.append(new Option('', entry.category));
+            }
+            if (!brandOptions.some(option => option.value === String(entry.id))) {
+                const option = new Option(entry.brand, entry.id);
+                option.dataset.category = entry.category;
+                brandOptions.push(option);
+                brandOptions.sort(sortByLabel);
+            }
+
+            category.value = entry.category;
+            showBrands(String(entry.id));
+            dialog.close();
+            brand.focus();
+        } catch (failure) {
+            error.textContent = failure instanceof TypeError ? failureMessage : failure.message;
+            error.hidden = false;
+        } finally {
+            saveButton.disabled = false;
+            saveButton.textContent = 'Save and select';
+        }
+    });
+})();
+
+(() => {
+    const form = document.getElementById('job_create_form');
+    const status = document.getElementById('status');
     const serviceCenterSection = document.getElementById('service_center_section');
-    const serviceCenterSelect = document.getElementById('service_center_id');
+    const serviceCenter = document.getElementById('service_center_id');
+    const errorSummary = document.getElementById('job_create_errors');
 
-    console.log('Status changed to:', status); // Debug log
-
-    if (status === 'Referred to Service Center') {
-        // Show service center section
-        serviceCenterSection.style.display = 'block';
-        serviceCenterSelect.required = true;
-        console.log('✅ Showing service center section - Service center is REQUIRED'); // Debug log
-    } else {
-        // Hide service center section
-        serviceCenterSection.style.display = 'none';
-        serviceCenterSelect.required = false;
-        serviceCenterSelect.value = ''; // Clear selection
-        console.log('✅ Service center section hidden'); // Debug log
+    function showServiceCenter() {
+        const needsServiceCenter = status.value === 'Referred to Service Center';
+        serviceCenterSection.hidden = serviceCenter.disabled = !needsServiceCenter;
+        serviceCenter.required = needsServiceCenter;
     }
 
-    // Expected Return Date is ALWAYS visible and required (no changes needed)
-    console.log('✅ Expected Return Date remains required for all statuses');
-}
+    status.addEventListener('change', showServiceCenter);
+    showServiceCenter();
 
-// Initialize on page load
-document.addEventListener('DOMContentLoaded', function() {
-    // Check if there's an old value and show appropriate field
-    const customerType = document.getElementById('customer_type').value;
-    if (customerType) {
-        toggleCustomerFields();
+    form.addEventListener('invalid', event => {
+        const details = event.target.closest('details');
+        if (details) details.open = true;
+    }, true);
+
+    if (errorSummary) {
+        errorSummary.focus();
+        errorSummary.addEventListener('click', event => {
+            const link = event.target.closest('a');
+            if (!link) return;
+            const target = document.getElementById(link.hash.slice(1));
+            if (!target) return;
+
+            event.preventDefault();
+            const details = target.closest('details');
+            if (details) details.open = true;
+            target.focus();
+        });
+    }
+})();
+
+(() => {
+    const mobile = document.getElementById('walk_in_customer_mobile');
+    const name = document.getElementById('walk_in_customer_name');
+    const nameField = document.getElementById('walk_in_name_field');
+    const requiredMark = document.getElementById('customer_name_required');
+    const suggestions = document.getElementById('walk_in_customer_names');
+    const checkButton = document.getElementById('check_customer_mobile');
+    const manualButton = document.getElementById('enter_customer_name');
+    const message = document.getElementById('customer_lookup_status');
+    let request = null;
+    let filledName = null;
+
+    function updateNameRequirement() {
+        name.required = !nameField.hidden && mobile.value.trim() !== '';
+        requiredMark.hidden = !name.required;
     }
 
-    // Initialize dispatch fields based on current status
-    toggleDispatchFields();
+    function showName() {
+        nameField.hidden = false;
+        manualButton.hidden = true;
+        updateNameRequirement();
+        name.focus();
+    }
 
-    // Add event listener to status field
-    document.getElementById('status').addEventListener('change', toggleDispatchFields);
-});
+    function showMessage(text) {
+        message.textContent = text;
+        message.hidden = text === '';
+    }
 
-// Auto-populate device templates
-function setTemplate(device, problem) {
-    document.getElementById('device_name').value = device;
-    document.getElementById('problem').value = problem;
-    document.getElementById('status').value = 'Pending';
-}
+    nameField.hidden = !name.value && !mobile.value && !name.hasAttribute('aria-invalid');
+    manualButton.hidden = !nameField.hidden;
+    updateNameRequirement();
+    manualButton.addEventListener('click', showName);
 
-function previewJobPhotos(input) {
-    const previewDiv = document.getElementById('job_photo_preview');
-    const container = document.getElementById('job_preview_container');
+    mobile.addEventListener('input', () => {
+        request?.abort();
+        request = null;
+        checkButton.disabled = false;
+        if (name.value === filledName) name.value = '';
+        filledName = null;
+        suggestions.replaceChildren();
+        showMessage('');
+        updateNameRequirement();
+    });
 
-    // Clear previous previews
-    container.innerHTML = '';
+    async function checkMobile() {
+        if (request) return;
+        const number = mobile.value.trim();
+        if (!number) {
+            showMessage('Enter a mobile number to check.');
+            mobile.focus();
+            return;
+        }
 
-    if (input.files && input.files.length > 0) {
-        previewDiv.classList.remove('hidden');
+        const lookup = new AbortController();
+        request = lookup;
+        checkButton.disabled = true;
+        showMessage('Checking…');
+
+        try {
+            const response = await fetch(checkButton.dataset.url, {
+                method: 'POST',
+                body: new URLSearchParams({mobile: number}),
+                headers: {
+                    'Accept': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest',
+                    [<?= json_encode(csrf_header()) ?>]: document.getElementById('job_create_form').elements[<?= json_encode(csrf_token()) ?>].value
+                },
+                signal: lookup.signal
+            });
+            const result = await response.json();
+            if (request !== lookup) return;
+
+            if (!response.ok) {
+                showMessage(result.message);
+                mobile.focus();
+                return;
+            }
+
+            const names = result.names;
+            suggestions.replaceChildren(...names.map(value => new Option(value, value)));
+            if (names.length && (!name.value || name.value === filledName)) {
+                filledName = names[0];
+                name.value = filledName;
+            }
+
+            showMessage(names.length > 1
+                ? 'Multiple names found. Confirm or choose the customer name.'
+                : names.length === 1
+                    ? 'Name found in past jobs. You can edit it.'
+                    : 'No name found. Enter the customer name to add it to this job.');
+            showName();
+        } catch {
+            if (request !== lookup) return;
+            showMessage('Could not check this number. You can retry or enter the name.');
+            showName();
+        } finally {
+            if (request === lookup) {
+                request = null;
+                checkButton.disabled = false;
+            }
+        }
+    }
+
+    checkButton.addEventListener('click', checkMobile);
+    mobile.addEventListener('keydown', event => {
+        if (event.key === 'Enter' && !event.isComposing) {
+            event.preventDefault();
+            checkMobile();
+        }
+    });
+})();
+
+(() => {
+    const input = document.getElementById('job_photos');
+    const preview = document.getElementById('job_photo_preview');
+    let previewUrls = [];
+
+    function showPhotos() {
+        previewUrls.forEach(url => URL.revokeObjectURL(url));
+        previewUrls = [];
+        preview.replaceChildren();
+        preview.hidden = input.files.length === 0;
 
         Array.from(input.files).forEach((file, index) => {
+            const item = document.createElement('li');
+            item.className = 'flex min-w-0 items-center gap-3 rounded-lg border border-slate-200 px-2';
             if (file.type.startsWith('image/')) {
-                const reader = new FileReader();
-                reader.onload = function(e) {
-                    const div = document.createElement('div');
-                    div.className = 'relative group';
-                    div.innerHTML = `
-                        <img src="${e.target.result}"
-                             alt="Preview ${index + 1}"
-                             class="w-full h-20 object-cover rounded-lg border border-blue-200">
-                        <div class="absolute bottom-1 left-1 right-1 bg-black bg-opacity-50 text-white text-xs p-1 rounded text-center">
-                            ${file.name.length > 15 ? file.name.substring(0, 15) + '...' : file.name}
-                        </div>
-                        <button type="button"
-                                onclick="removeJobPhoto(this, ${index})"
-                                class="absolute top-1 right-1 bg-red-500 text-white rounded-full w-5 h-5 flex items-center justify-center text-xs opacity-0 group-hover:opacity-100 transition-opacity">
-                            ×
-                        </button>
-                    `;
-                    container.appendChild(div);
-                };
-                reader.readAsDataURL(file);
+                const thumbnail = document.createElement('img');
+                thumbnail.src = URL.createObjectURL(file);
+                thumbnail.alt = '';
+                thumbnail.className = 'h-9 w-9 shrink-0 rounded object-cover';
+                previewUrls.push(thumbnail.src);
+                item.append(thumbnail);
             }
+
+            const name = document.createElement('span');
+            name.className = 'min-w-0 flex-1 break-all py-2 text-sm text-slate-700';
+            name.textContent = file.name;
+
+            const remove = document.createElement('button');
+            remove.type = 'button';
+            remove.className = 'min-h-11 shrink-0 rounded-md px-2 text-sm font-medium text-slate-600 hover:text-red-700';
+            remove.textContent = 'Remove';
+            remove.setAttribute('aria-label', 'Remove ' + file.name);
+            remove.addEventListener('click', () => {
+                const remaining = new DataTransfer();
+                Array.from(input.files).forEach((file, fileIndex) => {
+                    if (fileIndex !== index) remaining.items.add(file);
+                });
+                input.files = remaining.files;
+                showPhotos();
+                const next = preview.children[index] || preview.lastElementChild;
+                (next?.querySelector('button') || input).focus();
+            });
+
+            item.append(name, remove);
+            preview.append(item);
         });
-    } else {
-        previewDiv.classList.add('hidden');
     }
-}
 
-function removeJobPhoto(button, index) {
-    // Remove the preview
-    button.parentElement.remove();
-
-    // Check if any photos remain
-    const container = document.getElementById('job_preview_container');
-    if (container.children.length === 0) {
-        document.getElementById('job_photo_preview').classList.add('hidden');
-        document.getElementById('job_photos').value = '';
-    }
-}
+    input.addEventListener('change', showPhotos);
+})();
 </script>
 
 <?= $this->endSection() ?>

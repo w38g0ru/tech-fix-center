@@ -28,28 +28,12 @@ class UserManagement extends BaseController
             return redirect()->to('/dashboard')->with('error', 'You do not have permission to access user management.');
         }
 
-        $search = $this->request->getGet('search');
-        $role = $this->request->getGet('role');
-        $status = $this->request->getGet('status');
         $perPage = 20; // Items per page
-
-        // Apply filters
-        if ($search) {
-            $users = $this->adminUserModel->searchUsers($search, $perPage);
-        } elseif ($role) {
-            $users = $this->adminUserModel->where('role', $role)->paginate($perPage);
-        } elseif ($status) {
-            $users = $this->adminUserModel->where('status', $status)->paginate($perPage);
-        } else {
-            $users = $this->adminUserModel->orderBy('created_at', 'DESC')->paginate($perPage);
-        }
+        $users = $this->adminUserModel->orderBy('created_at', 'DESC')->paginate($perPage);
 
         $data = [
             'title' => 'User Management',
             'users' => $users,
-            'search' => $search,
-            'role' => $role,
-            'status' => $status,
             'userStats' => $this->adminUserModel->getUserStats(),
             'pager' => $this->adminUserModel->pager
         ];
@@ -96,13 +80,13 @@ class UserManagement extends BaseController
 
         // Additional validation: only superadmin can create superadmin
         if ($userData['role'] === 'superadmin' && !hasRole('superadmin')) {
-            return redirect()->back()->withInput()->with('error', 'Only super admins can create super admin accounts.');
+            return $this->redirectWithAccountInput()->with('error', 'Only super admins can create super admin accounts.');
         }
 
         // Additional validation for confirm password (before hashing)
         $confirmPassword = $this->request->getPost('confirm_password');
         if ($password !== $confirmPassword) {
-            return redirect()->back()->withInput()->with('error', 'Password confirmation does not match.');
+            return $this->redirectWithAccountInput()->with('error', 'Password confirmation does not match.');
         }
 
         // Create a copy for validation without hashed password
@@ -111,13 +95,10 @@ class UserManagement extends BaseController
 
         // Validate using AdminUserModel
         if (!$this->adminUserModel->validate($validationData)) {
-            return redirect()->back()->withInput()->with('errors', $this->adminUserModel->errors());
+            return $this->redirectWithAccountInput()->with('errors', $this->adminUserModel->errors());
         }
 
         $userData['created_at'] = date('Y-m-d H:i:s');
-
-        // Debug logging
-        log_message('debug', 'UserManagement::store - Attempting to create user: ' . json_encode($userData));
 
         if ($this->adminUserModel->insert($userData)) {
             return redirect()->to('/dashboard/user-management')->with('success', 'User created successfully!');
@@ -125,9 +106,9 @@ class UserManagement extends BaseController
             // Get detailed error information
             $errors = $this->adminUserModel->errors();
             if (!empty($errors)) {
-                return redirect()->back()->withInput()->with('errors', $errors);
+                return $this->redirectWithAccountInput()->with('errors', $errors);
             } else {
-                return redirect()->back()->withInput()->with('error', 'Failed to create user. Please check all required fields and try again.');
+                return $this->redirectWithAccountInput()->with('error', 'Failed to create user. Please check all required fields and try again.');
             }
         }
     }
@@ -166,6 +147,10 @@ class UserManagement extends BaseController
             throw new \CodeIgniter\Exceptions\PageNotFoundException('User not found');
         }
 
+        if (!canManageStaffAccount($user['role'])) {
+            return redirect()->to('/dashboard/user-management')->with('error', 'You do not have permission to edit this account.');
+        }
+
         $data = [
             'title' => 'Edit User',
             'user' => $user
@@ -185,6 +170,10 @@ class UserManagement extends BaseController
         
         if (!$user) {
             throw new \CodeIgniter\Exceptions\PageNotFoundException('User not found');
+        }
+
+        if (!canManageStaffAccount($user['role'])) {
+            return redirect()->to('/dashboard/user-management')->with('error', 'You do not have permission to update this account.');
         }
 
         // Prepare user data for model validation
@@ -211,13 +200,13 @@ class UserManagement extends BaseController
             // Additional validation for confirm password
             $confirmPassword = $this->request->getPost('confirm_password');
             if ($password !== $confirmPassword) {
-                return redirect()->back()->withInput()->with('error', 'Password confirmation does not match.');
+                return $this->redirectWithAccountInput()->with('error', 'Password confirmation does not match.');
             }
         }
 
         // Additional validation: only superadmin can create/edit superadmin
         if ($userData['role'] === 'superadmin' && !hasRole('superadmin')) {
-            return redirect()->back()->withInput()->with('error', 'Only super admins can assign super admin role.');
+            return $this->redirectWithAccountInput()->with('error', 'Only super admins can assign super admin role.');
         }
 
         // Create validation data (use original password for validation if provided)
@@ -242,13 +231,10 @@ class UserManagement extends BaseController
 
         // Validate using AdminUserModel
         if (!$this->adminUserModel->validate($validationData)) {
-            return redirect()->back()->withInput()->with('errors', $this->adminUserModel->errors());
+            return $this->redirectWithAccountInput()->with('errors', $this->adminUserModel->errors());
         }
 
         $userData['updated_at'] = date('Y-m-d H:i:s');
-
-        // Debug logging
-        log_message('debug', 'UserManagement::update - Attempting to update user ID ' . $id . ': ' . json_encode($userData));
 
         if ($this->adminUserModel->update($id, $userData)) {
             return redirect()->to('/dashboard/user-management')->with('success', 'User updated successfully!');
@@ -256,9 +242,9 @@ class UserManagement extends BaseController
             // Get detailed error information
             $errors = $this->adminUserModel->errors();
             if (!empty($errors)) {
-                return redirect()->back()->withInput()->with('errors', $errors);
+                return $this->redirectWithAccountInput()->with('errors', $errors);
             } else {
-                return redirect()->back()->withInput()->with('error', 'Failed to update user. Please check all fields and try again.');
+                return $this->redirectWithAccountInput()->with('error', 'Failed to update user. Please check all fields and try again.');
             }
         }
     }
@@ -277,7 +263,7 @@ class UserManagement extends BaseController
         }
 
         // Prevent deletion of superadmin by non-superadmin
-        if ($user['role'] === 'superadmin' && !hasRole('superadmin')) {
+        if (!canManageStaffAccount($user['role'])) {
             return redirect()->to('/dashboard/user-management')->with('error', 'Only super admins can delete super admin accounts.');
         }
 
@@ -306,6 +292,10 @@ class UserManagement extends BaseController
             throw new \CodeIgniter\Exceptions\PageNotFoundException('User not found');
         }
 
+        if (!canManageStaffAccount($user['role'])) {
+            return redirect()->to('/dashboard/user-management')->with('error', 'You do not have permission to change this account status.');
+        }
+
         $status = $this->request->getPost('status');
         
         if (!in_array($status, ['active', 'inactive', 'suspended'])) {
@@ -326,6 +316,15 @@ class UserManagement extends BaseController
 
 
 
+
+    private function redirectWithAccountInput(): \CodeIgniter\HTTP\RedirectResponse
+    {
+        $input = $this->request->getPost();
+        unset($input['password'], $input['confirm_password']);
+        $this->request->setGlobal('post', $input);
+
+        return redirect()->back()->withInput();
+    }
 
     /**
      * Generate a unique username from email

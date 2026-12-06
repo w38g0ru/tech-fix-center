@@ -50,11 +50,6 @@
                 <i class="fas fa-camera-retro mr-2"></i>
                 Photos
             </a>
-            <a href="<?= base_url('dashboard/movements/job/' . $job['id']) ?>"
-               class="inline-flex items-center justify-center px-3 py-2 border border-gray-300 rounded-md text-sm font-medium text-gray-700 hover:bg-gray-50">
-                <i class="fas fa-exchange-alt mr-2"></i>
-                Movements
-            </a>
             <button onclick="window.print()"
                     class="inline-flex items-center justify-center px-3 py-2 border border-gray-300 rounded-md text-sm font-medium text-gray-700 hover:bg-gray-50">
                 <i class="fas fa-print mr-2"></i>
@@ -318,12 +313,6 @@
                     Edit Job
                 </a>
 
-                <a href="<?= base_url('dashboard/movements/job/' . $job['id']) ?>"
-                   class="w-full inline-flex items-center justify-center px-4 py-3 bg-blue-600 border border-transparent rounded-lg text-sm font-semibold text-white hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 transition-colors">
-                    <i class="fas fa-exchange-alt mr-2"></i>
-                    View Stock Movements
-                </a>
-
                 <a href="<?= base_url('dashboard/photos/upload?type=Job&job_id=' . $job['id']) ?>"
                    class="w-full inline-flex items-center justify-center px-4 py-3 bg-green-600 border border-transparent rounded-lg text-sm font-semibold text-white hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-green-500 transition-colors">
                     <i class="fas fa-camera-retro mr-2"></i>
@@ -342,12 +331,14 @@
                     Print Job Details
                 </button>
                 
-                <a href="<?= base_url('dashboard/jobs/delete/' . $job['id']) ?>" 
-                   onclick="return confirm('Are you sure you want to delete this job?')"
-                   class="w-full inline-flex items-center justify-center px-4 py-2 border border-red-300 rounded-md text-sm font-medium text-red-700 hover:bg-red-50">
-                    <i class="fas fa-trash mr-2"></i>
-                    Delete Job
-                </a>
+                <form action="<?= base_url('dashboard/jobs/delete/' . $job['id']) ?>" method="post" class="w-full" onsubmit="return confirm('Are you sure you want to delete this job?')">
+                    <?= csrf_field() ?>
+                    <button type="submit"
+                       class="w-full inline-flex items-center justify-center px-4 py-2 border border-red-300 rounded-md text-sm font-medium text-red-700 hover:bg-red-50">
+                        <i class="fas fa-trash mr-2"></i>
+                        Delete Job
+                    </button>
+                </form>
             </div>
         </div>
     </div>

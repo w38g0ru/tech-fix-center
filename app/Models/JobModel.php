@@ -13,17 +13,16 @@ use CodeIgniter\Model;
  *    - jobs.user_id -> users.id (Customer relationship)
  *    - jobs.technician_id -> admin_users.id (Technician relationship)
  *    - jobs.service_center_id -> service_centers.id (Service Center relationship)
+ *    - jobs.brand_id -> device_brands.id (Device Brand relationship)
  *
  * 2. ONE-TO-MANY RELATIONSHIPS:
  *    - jobs.id -> photos.job_id (Job Photos)
- *    - jobs.id -> inventory_movements.job_id (Parts/Inventory Usage)
  *
  * 3. RELATIONSHIP METHODS:
  *    - getCustomer($jobId) - Get customer details
  *    - getTechnician($jobId) - Get assigned technician
  *    - getServiceCenter($jobId) - Get service center details
  *    - getPhotos($jobId) - Get all job photos
- *    - getInventoryMovements($jobId) - Get parts used
  *
  * 4. QUERY METHODS BY RELATIONSHIP:
  *    - getJobsByCustomer($customerId) - All jobs for a customer
@@ -55,7 +54,7 @@ class JobModel extends Model
     protected $useSoftDeletes = false;
     protected $protectFields = true;
     protected $allowedFields = [
-        'user_id', 'walk_in_customer_name', 'walk_in_customer_mobile', 'device_name', 'serial_number', 'problem',
+        'user_id', 'walk_in_customer_name', 'walk_in_customer_mobile', 'device_name', 'brand_id', 'serial_number', 'problem',
         'technician_id', 'status', 'charge', 'service_center_id', 'expected_return_date'
     ];
 
@@ -71,6 +70,7 @@ class JobModel extends Model
         'user_id' => 'permit_empty|is_natural_no_zero',
         'walk_in_customer_name' => 'permit_empty|max_length[100]',
         'device_name' => 'permit_empty|max_length[100]',
+        'brand_id' => 'permit_empty|is_natural_no_zero',
         'serial_number' => 'permit_empty|max_length[100]',
         'problem' => 'permit_empty',
         'technician_id' => 'permit_empty|is_natural_no_zero',
@@ -123,6 +123,33 @@ class JobModel extends Model
     protected $afterFind = [];
     protected $beforeDelete = [];
     protected $afterDelete = [];
+
+    public function getWalkInNamesByMobile(string $mobile): array
+    {
+        $numbers = strlen($mobile) === 10 ? [$mobile, '977' . $mobile] : [$mobile];
+        $unformatted = 'walk_in_customer_mobile';
+        foreach ([' ', '-', '.', '(', ')', '+'] as $separator) {
+            $unformatted = "REPLACE({$unformatted}, '{$separator}', '')";
+        }
+
+        $matches = $this->select('walk_in_customer_name')
+            ->where('user_id', null)
+            ->whereIn($unformatted, $numbers)
+            ->where('walk_in_customer_name IS NOT NULL')
+            ->orderBy('created_at', 'DESC')
+            ->orderBy('id', 'DESC')
+            ->findAll();
+
+        $names = [];
+        foreach ($matches as $match) {
+            $name = trim($match['walk_in_customer_name']);
+            if ($name !== '') {
+                $names[mb_strtolower($name)] ??= $name;
+            }
+        }
+
+        return array_values($names);
+    }
 
     // ========================================
     // RELATIONSHIP METHODS
@@ -205,26 +232,8 @@ class JobModel extends Model
     }
 
     /**
-     * Get all inventory movements associated with this job
-     * Relationship: jobs.id -> inventory_movements.job_id (One-to-Many)
-     *
-     * @param int $jobId
-     * @return array
-     */
-    public function getInventoryMovements($jobId)
-    {
-        $movementModel = new \App\Models\InventoryMovementModel();
-
-        return $movementModel->select('inventory_movements.*, inventory_items.name as item_name, inventory_items.part_number')
-                            ->join('inventory_items', 'inventory_items.id = inventory_movements.item_id', 'left')
-                            ->where('inventory_movements.job_id', $jobId)
-                            ->orderBy('inventory_movements.moved_at', 'DESC')
-                            ->findAll();
-    }
-
-    /**
      * Get complete job data with all relationships
-     * Returns job with customer, technician, service center, photos, and inventory movements
+     * Returns job with customer, technician, service center, device brand, and photos
      *
      * @param int $jobId
      * @return array|null
@@ -241,8 +250,10 @@ class JobModel extends Model
         $job['customer'] = $this->getCustomer($jobId);
         $job['technician'] = $this->getTechnician($jobId);
         $job['service_center'] = $this->getServiceCenter($jobId);
+        $job['device_brand'] = isset($job['brand_id'])
+            ? (new DeviceBrandModel($this->db))->find($job['brand_id'])
+            : null;
         $job['photos'] = $this->getPhotos($jobId);
-        $job['inventory_movements'] = $this->getInventoryMovements($jobId);
 
         return $job;
     }
@@ -378,14 +389,11 @@ class JobModel extends Model
                             service_centers.address as service_center_address,
                             service_centers.phone as service_center_phone,
                             service_centers.contact_person as service_center_contact,
-                            COUNT(DISTINCT photos.id) as photo_count,
-                            COUNT(DISTINCT inventory_movements.id) as parts_used_count,
-                            SUM(CASE WHEN inventory_movements.movement_type = "OUT" THEN inventory_movements.quantity ELSE 0 END) as total_parts_used')
+                            COUNT(DISTINCT photos.id) as photo_count')
                     ->join('users', 'users.id = jobs.user_id', 'left')
                     ->join('admin_users', 'admin_users.id = jobs.technician_id AND admin_users.role = "technician"', 'left')
                     ->join('service_centers', 'service_centers.id = jobs.service_center_id', 'left')
                     ->join('photos', 'photos.job_id = jobs.id', 'left')
-                    ->join('inventory_movements', 'inventory_movements.job_id = jobs.id', 'left')
                     ->groupBy('jobs.id')
                     ->orderBy('jobs.id', 'DESC');
 
@@ -507,29 +515,90 @@ class JobModel extends Model
     }
 
     /**
-     * Get job statistics
+     * Get current-status counts, optionally limited by job creation dates.
      */
-    public function getJobStats()
+    public function getJobStats(?string $createdFrom = null, ?string $createdTo = null)
     {
-        $total = $this->countAll();
-        $pending = $this->where('status', 'Pending')->countAllResults();
-        $inProgress = $this->where('status', 'In Progress')->countAllResults();
-        $partsPending = $this->where('status', 'Parts Pending')->countAllResults();
-        $referredToService = $this->where('status', 'Referred to Service Center')->countAllResults();
-        $readyToDispatch = $this->where('status', 'Ready to Dispatch to Customer')->countAllResults();
-        $returned = $this->where('status', 'Returned')->countAllResults();
-        $completed = $this->where('status', 'Completed')->countAllResults();
+        $builder = $this->db->table($this->table)->select('status')->selectCount('id', 'total');
 
-        return [
-            'total' => $total,
-            'pending' => $pending,
-            'in_progress' => $inProgress,
-            'parts_pending' => $partsPending,
-            'referred_to_service' => $referredToService,
-            'ready_to_dispatch' => $readyToDispatch,
-            'returned' => $returned,
-            'completed' => $completed
+        if ($createdFrom !== null) {
+            $builder->where('created_at >=', $createdFrom);
+        }
+
+        if ($createdTo !== null) {
+            $builder->where('created_at <=', $createdTo);
+        }
+
+        $statusKeys = [
+            'Pending' => 'pending',
+            'In Progress' => 'in_progress',
+            'Parts Pending' => 'parts_pending',
+            'Referred to Service Center' => 'referred_to_service',
+            'Ready to Dispatch to Customer' => 'ready_to_dispatch',
+            'Returned' => 'returned',
+            'Completed' => 'completed'
         ];
+        $stats = array_fill_keys(array_merge(['total'], array_values($statusKeys)), 0);
+
+        foreach ($builder->groupBy('status')->get()->getResultArray() as $row) {
+            $count = (int) $row['total'];
+            $stats['total'] += $count;
+
+            if (isset($statusKeys[$row['status']])) {
+                $stats[$statusKeys[$row['status']]] = $count;
+            }
+        }
+
+        return $stats;
+    }
+
+    public function getLastThirtyDaysDeviceJobCounts(\DateTimeImmutable $now): array
+    {
+        $start = $now->modify('-29 days')->setTime(0, 0);
+
+        return $this->getDeviceJobCounts($start->format('Y-m-d H:i:s'), $now->format('Y-m-d H:i:s'))
+            + ['start' => $start, 'through' => $now];
+    }
+
+    public function getDeviceJobCounts(string $createdFrom, string $createdThrough): array
+    {
+        $rows = $this->db->table($this->table)
+            ->select('device_brands.category, device_brands.brand')
+            ->selectCount('jobs.id', 'job_count')
+            ->join('device_brands', 'device_brands.id = jobs.brand_id', 'left')
+            ->where('jobs.created_at >=', $createdFrom)
+            ->where('jobs.created_at <=', $createdThrough)
+            ->groupBy(['device_brands.category', 'device_brands.brand'])
+            ->get()->getResultArray();
+
+        $total = 0;
+        $unassigned = 0;
+        $groups = ['categories' => [], 'brands' => []];
+        foreach ($rows as $row) {
+            $count = (int) $row['job_count'];
+            $total += $count;
+
+            if ($row['category'] === null) {
+                $unassigned += $count;
+                continue;
+            }
+
+            foreach (['categories' => 'category', 'brands' => 'brand'] as $group => $column) {
+                $label = $row[$column];
+                $key = mb_strtolower($label);
+                $groups[$group][$key] ??= ['label' => $label, 'count' => 0];
+                $groups[$group][$key]['count'] += $count;
+            }
+        }
+
+        foreach ($groups as $group => $counts) {
+            usort($counts, static fn(array $first, array $second): int =>
+                ($second['count'] <=> $first['count']) ?: strcasecmp($first['label'], $second['label'])
+            );
+            $groups[$group] = $counts;
+        }
+
+        return $groups + ['total' => $total, 'unassigned' => $unassigned];
     }
 
     /**
@@ -695,18 +764,6 @@ class JobModel extends Model
     }
 
     /**
-     * Check if job has inventory movements
-     *
-     * @param int $jobId
-     * @return bool
-     */
-    public function hasInventoryMovements($jobId)
-    {
-        $movements = $this->getInventoryMovements($jobId);
-        return !empty($movements);
-    }
-
-    /**
      * Assign technician to job
      *
      * @param int $jobId
@@ -817,9 +874,6 @@ class JobModel extends Model
                             admin_users.full_name as technician_name,
                             service_centers.name as service_center_name,
                             COUNT(DISTINCT photos.id) as photo_count,
-                            COUNT(DISTINCT inventory_movements.id) as parts_movements,
-                            SUM(CASE WHEN inventory_movements.movement_type = "OUT" THEN inventory_movements.quantity ELSE 0 END) as total_parts_used,
-                            COUNT(DISTINCT parts_requests.id) as parts_requests_count,
                             DATEDIFF(CURDATE(), jobs.created_at) as days_since_created,
                             CASE
                                 WHEN jobs.expected_return_date < CURDATE() AND jobs.status NOT IN ("Completed", "Returned") THEN "OVERDUE"
@@ -830,8 +884,6 @@ class JobModel extends Model
                     ->join('admin_users', 'admin_users.id = jobs.technician_id AND admin_users.role = "technician"', 'left')
                     ->join('service_centers', 'service_centers.id = jobs.service_center_id', 'left')
                     ->join('photos', 'photos.job_id = jobs.id', 'left')
-                    ->join('inventory_movements', 'inventory_movements.job_id = jobs.id', 'left')
-                    ->join('parts_requests', 'parts_requests.job_id = jobs.id', 'left')
                     ->groupBy('jobs.id');
 
         // Apply filters

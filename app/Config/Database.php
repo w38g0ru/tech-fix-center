@@ -28,8 +28,8 @@ class Database extends Config
     public array $default = [
         'DSN'          => '',
         'hostname'     => 'localhost',
-        'username'     => 'root',
-        'password'     => 'Ab*2525125',
+        'username'     => '',
+        'password'     => '',
         'database'     => 'tfc',
         'DBDriver'     => 'MySQLi',
         'DBPrefix'     => '',
@@ -62,8 +62,8 @@ class Database extends Config
     public array $production = [
         'DSN'          => '',
         'hostname'     => 'localhost',
-        'username'     => 'tfcgaighat_db',
-        'password'     => 'tfcgaighat_password',
+        'username'     => '',
+        'password'     => '',
         'database'     => 'tfcgaighat_db',
         'DBDriver'     => 'MySQLi',
         'DBPrefix'     => '',
@@ -241,19 +241,7 @@ class Database extends Config
         );
 
         if ($isProduction) {
-            // Production database configuration
-            $this->default['hostname'] = 'localhost';
-            $this->default['username'] = 'tfcgaighat_db';  // Production username
-            $this->default['password'] = 'tfcgaighat_db';  // Production password
-            $this->default['database'] = 'tfcgaighat_db';
             $this->default['DBDebug'] = false;
-        } else {
-            // Localhost/Development database configuration
-            $this->default['hostname'] = 'localhost';
-            $this->default['username'] = 'root';
-            $this->default['password'] = '';
-            $this->default['database'] = 'tfc';
-            $this->default['DBDebug'] = true;
         }
 
         // Ensure that we always set the database group to 'tests' if

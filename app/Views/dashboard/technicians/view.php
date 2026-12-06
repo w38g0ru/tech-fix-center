@@ -107,7 +107,7 @@
                 $roleConfig = match($technician['role']) {
                     'superadmin' => ['bg-red-100 text-red-800', 'fas fa-crown', 'Super Admin', 'Full system access'],
                     'admin' => ['bg-purple-100 text-purple-800', 'fas fa-shield-alt', 'Admin', 'Can manage users and jobs'],
-                    'technician' => ['bg-green-100 text-green-800', 'fas fa-cog', 'Technician', 'Can manage jobs and inventory'],
+                    'technician' => ['bg-green-100 text-green-800', 'fas fa-cog', 'Technician', 'Can manage jobs'],
                     'user' => ['bg-gray-100 text-gray-800', 'fas fa-user', 'User', 'Limited access'],
                     default => ['bg-gray-100 text-gray-800', 'fas fa-question', 'Unknown', 'Unknown permissions']
                 };

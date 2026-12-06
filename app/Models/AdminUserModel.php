@@ -154,20 +154,6 @@ class AdminUserModel extends Model
     }
 
     /**
-     * Search users
-     */
-    public function searchUsers($search, $limit = 20)
-    {
-        return $this->groupStart()
-                    ->like('full_name', $search)
-                    ->orLike('email', $search)
-                    ->orLike('username', $search)
-                    ->groupEnd()
-                    ->orderBy('full_name', 'ASC')
-                    ->paginate($limit);
-    }
-
-    /**
      * Get user statistics
      */
     public function getUserStats()
@@ -224,11 +210,10 @@ class AdminUserModel extends Model
         $permissions = [
             'superadmin' => ['*'], // All permissions
             'admin' => [
-                'manage_users', 'manage_jobs', 'manage_inventory',
-                'manage_technicians', 'view_reports', 'manage_parts_requests'
+                'manage_users', 'manage_jobs', 'manage_technicians', 'view_reports'
             ],
             'technician' => [
-                'view_jobs', 'update_jobs', 'create_parts_requests', 'view_inventory'
+                'view_jobs', 'update_jobs'
             ],
             'user' => [
                 'view_own_jobs'
@@ -515,42 +500,15 @@ class AdminUserModel extends Model
                                 ->where('status', 'Completed')
                                 ->first();
 
-        // Get parts requests
-        $partsRequestModel = new \App\Models\PartsRequestModel();
-        $partsRequests = $partsRequestModel->where('technician_id', $technicianId)->countAllResults();
-
         $technician['job_stats'] = [
             'total_jobs' => $totalJobs,
             'completed_jobs' => $completedJobs,
             'pending_jobs' => $pendingJobs,
             'total_revenue' => $totalRevenue['total'] ?? 0,
-            'parts_requests' => $partsRequests,
             'completion_rate' => $totalJobs > 0 ? round(($completedJobs / $totalJobs) * 100, 2) : 0
         ];
 
         return $technician;
-    }
-
-    /**
-     * Get all parts requests made by a technician
-     * Relationship: admin_users.id -> parts_requests.technician_id (One-to-Many)
-     *
-     * @param int $technicianId
-     * @param int|null $perPage
-     * @return array
-     */
-    public function getPartsRequests($technicianId, $perPage = null)
-    {
-        $partsRequestModel = new \App\Models\PartsRequestModel();
-
-        $builder = $partsRequestModel->where('technician_id', $technicianId)
-                                   ->orderBy('created_at', 'DESC');
-
-        if ($perPage !== null) {
-            return $builder->paginate($perPage);
-        }
-
-        return $builder->findAll();
     }
 
     /**
@@ -565,10 +523,8 @@ class AdminUserModel extends Model
                             COUNT(jobs.id) as total_jobs,
                             COUNT(CASE WHEN jobs.status IN ("Pending", "In Progress") THEN 1 END) as active_jobs,
                             COUNT(CASE WHEN jobs.status = "Completed" THEN 1 END) as completed_jobs,
-                            SUM(CASE WHEN jobs.status = "Completed" THEN jobs.charge ELSE 0 END) as total_revenue,
-                            COUNT(DISTINCT parts_requests.id) as parts_requests_count')
+                            SUM(CASE WHEN jobs.status = "Completed" THEN jobs.charge ELSE 0 END) as total_revenue')
                         ->join('jobs', 'jobs.technician_id = admin_users.id', 'left')
-                        ->join('parts_requests', 'parts_requests.technician_id = admin_users.id', 'left')
                         ->where('admin_users.role', 'technician')
                         ->where('admin_users.status', 'active')
                         ->groupBy('admin_users.id')

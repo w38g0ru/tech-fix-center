@@ -73,6 +73,13 @@ if (!function_exists('canDeleteUser')) {
     }
 }
 
+if (!function_exists('canManageStaffAccount')) {
+    function canManageStaffAccount(string $targetRole): bool
+    {
+        return canCreateTechnician() && ($targetRole !== 'superadmin' || hasRole('superadmin'));
+    }
+}
+
 if (!function_exists('canDeleteJob')) {
     /**
      * Check if user can delete jobs (admin only)
@@ -100,16 +107,6 @@ if (!function_exists('canViewAllJobs')) {
     function canViewAllJobs()
     {
         return hasAnyRole(['superadmin', 'admin']);
-    }
-}
-
-if (!function_exists('canManageInventory')) {
-    /**
-     * Check if user can manage inventory
-     */
-    function canManageInventory()
-    {
-        return hasAnyRole(['superadmin', 'admin', 'technician']);
     }
 }
 

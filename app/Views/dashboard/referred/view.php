@@ -126,10 +126,11 @@
                 <div class="grid grid-cols-2 md:grid-cols-3 gap-4">
                     <?php foreach ($photos as $photo): ?>
                         <div class="relative group">
-                            <img src="<?= base_url('dashboard/photos/serve/' . $photo['file_name']) ?>" 
+                            <img src="<?= esc(base_url('dashboard/photos/serve/' . rawurlencode($photo['file_name'])), 'attr') ?>"
                                  alt="<?= esc($photo['description'] ?? 'Dispatch photo') ?>"
                                  class="w-full h-32 object-cover rounded-lg border cursor-pointer hover:opacity-75 transition-opacity"
-                                 onclick="openPhotoModal('<?= base_url('dashboard/photos/serve/' . $photo['file_name']) ?>', '<?= esc($photo['description'] ?? '') ?>')">
+                                 data-description="<?= esc($photo['description'] ?? '', 'attr') ?>"
+                                 onclick="openPhotoModal(this.src, this.dataset.description)">
                             
                             <div class="absolute inset-0 bg-black bg-opacity-0 group-hover:bg-opacity-50 transition-all duration-200 flex items-center justify-center rounded-lg">
                                 <div class="opacity-0 group-hover:opacity-100 transition-opacity duration-200">

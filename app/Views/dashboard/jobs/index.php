@@ -54,6 +54,7 @@
             <div class="ml-3">
                 <p class="text-sm font-medium text-gray-600">Total Jobs</p>
                 <p class="text-lg font-semibold text-gray-900"><?= $jobStats['total'] ?></p>
+                <p class="text-xs text-gray-500">Created in the last 30 days</p>
             </div>
         </div>
     </div>
@@ -66,6 +67,7 @@
             <div class="ml-3">
                 <p class="text-sm font-medium text-gray-600">Pending</p>
                 <p class="text-lg font-semibold text-gray-900"><?= $jobStats['pending'] ?></p>
+                <p class="text-xs text-gray-500">Created in the last 30 days</p>
             </div>
         </div>
     </div>
@@ -78,6 +80,7 @@
             <div class="ml-3">
                 <p class="text-sm font-medium text-gray-600">In Progress</p>
                 <p class="text-lg font-semibold text-gray-900"><?= $jobStats['in_progress'] ?></p>
+                <p class="text-xs text-gray-500">Created in the last 30 days</p>
             </div>
         </div>
     </div>
@@ -90,6 +93,7 @@
             <div class="ml-3">
                 <p class="text-sm font-medium text-gray-600">Completed</p>
                 <p class="text-lg font-semibold text-gray-900"><?= $jobStats['completed'] ?></p>
+                <p class="text-xs text-gray-500">Created in the last 30 days</p>
             </div>
         </div>
     </div>

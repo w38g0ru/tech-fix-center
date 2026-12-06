@@ -71,17 +71,6 @@
         </div>
     </div>
 
-    <div class="bg-white rounded-lg shadow p-4">
-        <div class="flex items-center">
-            <div class="p-2 rounded-full bg-purple-100 text-purple-600">
-                <i class="fas fa-boxes"></i>
-            </div>
-            <div class="ml-3">
-                <p class="text-sm font-medium text-gray-600">Inventory Photoproofs</p>
-                <p class="text-lg font-semibold text-gray-900"><?= count(array_filter($photos, fn($p) => $p['photo_type'] === 'Inventory')) ?></p>
-            </div>
-        </div>
-    </div>
 </div>
 
 <!-- Photo Gallery -->
@@ -92,10 +81,11 @@
                 <div class="relative group bg-gray-100 rounded-lg overflow-hidden">
                     <!-- Photo -->
                     <div class="aspect-square">
-                        <img src="<?= base_url('dashboard/photos/serve/' . $photo['file_name']) ?>" 
+                        <img src="<?= esc(base_url('dashboard/photos/serve/' . rawurlencode($photo['file_name'])), 'attr') ?>"
                              alt="<?= esc($photo['description'] ?? 'Photo') ?>"
                              class="w-full h-full object-cover cursor-pointer hover:scale-105 transition-transform duration-200"
-                             onclick="openPhotoModal('<?= base_url('dashboard/photos/serve/' . $photo['file_name']) ?>', '<?= esc($photo['description'] ?? '') ?>')">
+                             data-description="<?= esc($photo['description'] ?? '', 'attr') ?>"
+                             onclick="openPhotoModal(this.src, this.dataset.description)">
                     </div>
                     
                     <!-- Overlay -->
@@ -107,11 +97,13 @@
                             </a>
                             <?php helper('auth'); ?>
                             <?php if (canDeleteJob()): ?>
-                                <a href="<?= base_url('dashboard/photos/delete/' . $photo['id']) ?>" 
-                                   onclick="return confirm('Are you sure you want to delete this photo?')"
-                                   class="p-2 bg-white rounded-full text-gray-700 hover:text-red-600">
-                                    <i class="fas fa-trash"></i>
-                                </a>
+                                <form action="<?= base_url('dashboard/photos/delete/' . $photo['id']) ?>" method="post" class="inline-flex" onsubmit="return confirm('Are you sure you want to delete this photo?')">
+                                    <?= csrf_field() ?>
+                                    <button type="submit"
+                                       class="p-2 bg-white rounded-full text-gray-700 hover:text-red-600">
+                                        <i class="fas fa-trash"></i>
+                                    </button>
+                                </form>
                             <?php endif; ?>
                         </div>
                     </div>
@@ -149,15 +141,6 @@
                                 <?php if (!empty($photo['referred_customer'])): ?>
                                     <p class="text-xs text-gray-300 truncate">
                                         Customer: <?= esc($photo['referred_customer']) ?>
-                                    </p>
-                                <?php endif; ?>
-                            <?php elseif (!empty($photo['inventory_device'])): ?>
-                                <p class="text-xs text-gray-300 truncate">
-                                    Item: <?= esc($photo['inventory_device']) ?>
-                                </p>
-                                <?php if (!empty($photo['inventory_brand'])): ?>
-                                    <p class="text-xs text-gray-300 truncate">
-                                        Brand: <?= esc($photo['inventory_brand']) ?>
                                     </p>
                                 <?php endif; ?>
                             <?php endif; ?>

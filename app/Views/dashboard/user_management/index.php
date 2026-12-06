@@ -3,15 +3,15 @@
 <?= $this->section('content') ?>
 
 <!-- Welcome Section -->
-<div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6 mb-6">
-    <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-        <div class="flex items-center space-x-4">
-            <div class="w-12 h-12 bg-purple-600 rounded-lg flex items-center justify-center">
+<div class="bg-white rounded-lg shadow-sm border border-gray-200 p-4 sm:p-6 mb-6">
+    <div class="flex min-w-0 flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
+        <div class="flex min-w-0 items-start gap-3">
+            <div class="w-12 h-12 shrink-0 bg-purple-600 rounded-lg flex items-center justify-center">
                 <i class="fas fa-users-cog text-white text-xl"></i>
             </div>
-            <div>
-                <div class="flex items-center space-x-3">
-                    <h1 class="text-2xl font-semibold text-gray-900">User Management</h1>
+            <div class="min-w-0 flex-1">
+                <div class="flex flex-wrap items-center gap-2">
+                    <h1 class="text-xl sm:text-2xl font-semibold text-gray-900 [overflow-wrap:anywhere]">User Management</h1>
                     <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-purple-100 text-purple-800">
                         <i class="fas fa-crown mr-1"></i>
                         Admin Access
@@ -22,31 +22,31 @@
                 </p>
             </div>
         </div>
-        <div class="flex items-center justify-start lg:justify-end gap-2">
+        <div class="flex flex-wrap items-center gap-2 xl:justify-end">
             <button onclick="sendSms()"
-                    class="inline-flex items-center justify-center min-w-0 px-3 py-2 bg-purple-600 text-white text-sm font-medium rounded-lg hover:bg-purple-700 focus:outline-none focus:ring-2 focus:ring-purple-500 focus:ring-offset-2 transition-colors duration-200"
+                    class="inline-flex h-11 flex-1 sm:flex-none items-center justify-center min-w-0 px-3 py-2 bg-purple-600 text-white text-sm font-medium rounded-lg hover:bg-purple-700 focus:outline-none focus:ring-2 focus:ring-purple-500 focus:ring-offset-2 transition-colors duration-200"
                     title="Send SMS to Users">
                 <i class="fas fa-sms text-sm"></i>
-                <span class="hidden md:inline md:ml-2 whitespace-nowrap">Send SMS</span>
+                <span class="ml-2 whitespace-nowrap">Send SMS</span>
             </button>
             <a href="<?= base_url('dashboard/technicians') ?>"
-               class="inline-flex items-center justify-center min-w-0 px-3 py-2 bg-green-600 text-white text-sm font-medium rounded-lg hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2 transition-colors duration-200"
+               class="inline-flex h-11 flex-1 sm:flex-none items-center justify-center min-w-0 px-3 py-2 bg-green-600 text-white text-sm font-medium rounded-lg hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2 transition-colors duration-200"
                title="Manage Technicians">
                 <i class="fas fa-user-cog text-sm"></i>
-                <span class="hidden md:inline md:ml-2 whitespace-nowrap">Technicians</span>
+                <span class="ml-2 whitespace-nowrap">Technicians</span>
             </a>
             <a href="<?= base_url('dashboard/user-management/create') ?>"
-               class="inline-flex items-center justify-center min-w-0 px-4 py-2 bg-purple-600 text-white text-sm font-semibold rounded-lg hover:bg-purple-700 focus:outline-none focus:ring-2 focus:ring-purple-500 focus:ring-offset-2 transition-all duration-200 shadow-sm"
+               class="inline-flex h-11 flex-1 sm:flex-none items-center justify-center min-w-0 px-4 py-2 bg-purple-600 text-white text-sm font-semibold rounded-lg hover:bg-purple-700 focus:outline-none focus:ring-2 focus:ring-purple-500 focus:ring-offset-2 transition-all duration-200 shadow-sm"
                title="Add New User">
                 <i class="fas fa-plus text-sm"></i>
-                <span class="hidden md:inline md:ml-2 whitespace-nowrap">Add New User</span>
+                <span class="ml-2 whitespace-nowrap">Add New User</span>
             </a>
         </div>
     </div>
 </div>
 
 <!-- User Stats -->
-<div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
+<div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-6">
     <div class="bg-white rounded-lg shadow p-4">
         <div class="flex items-center">
             <div class="p-2 rounded-full bg-blue-100 text-blue-600">
@@ -96,177 +96,79 @@
     </div>
 </div>
 
-<!-- Search and Filters -->
-<div class="bg-white shadow rounded-lg mb-6">
-    <div class="p-4 border-b border-gray-200">
-        <form method="GET" class="flex flex-col sm:flex-row gap-4">
-            <div class="flex-1">
-                <input type="text" 
-                       name="search" 
-                       value="<?= esc($search ?? '') ?>"
-                       placeholder="Search users by name, username, or email..."
-                       class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-primary-500 focus:border-primary-500">
-            </div>
-            <div>
-                <select name="role" class="px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-primary-500 focus:border-primary-500">
-                    <option value="">All Roles</option>
-                    <option value="superadmin" <?= ($role ?? '') === 'superadmin' ? 'selected' : '' ?>>Super Admin</option>
-                    <option value="admin" <?= ($role ?? '') === 'admin' ? 'selected' : '' ?>>Admin</option>
-                    <option value="technician" <?= ($role ?? '') === 'technician' ? 'selected' : '' ?>>Technician</option>
-                    <option value="user" <?= ($role ?? '') === 'user' ? 'selected' : '' ?>>User</option>
-                </select>
-            </div>
-            <div>
-                <select name="status" class="px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-primary-500 focus:border-primary-500">
-                    <option value="">All Status</option>
-                    <option value="active" <?= ($status ?? '') === 'active' ? 'selected' : '' ?>>Active</option>
-                    <option value="inactive" <?= ($status ?? '') === 'inactive' ? 'selected' : '' ?>>Inactive</option>
-                    <option value="suspended" <?= ($status ?? '') === 'suspended' ? 'selected' : '' ?>>Suspended</option>
-                </select>
-            </div>
-            <div class="flex flex-wrap items-center gap-2">
-                <button type="submit"
-                        class="inline-flex items-center justify-center min-w-0 px-3 py-2 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 transition-colors duration-200"
-                        title="Search Users">
-                    <i class="fas fa-search text-sm"></i>
-                    <span class="hidden md:inline md:ml-2 whitespace-nowrap">Search</span>
-                </button>
-                <a href="<?= base_url('dashboard/user-management') ?>"
-                   class="inline-flex items-center justify-center min-w-0 px-3 py-2 bg-gray-600 text-white text-sm font-medium rounded-lg hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-gray-500 focus:ring-offset-2 transition-colors duration-200"
-                   title="Clear Search">
-                    <i class="fas fa-times text-sm"></i>
-                    <span class="hidden md:inline md:ml-2 whitespace-nowrap">Clear</span>
-                </a>
-            </div>
-        </form>
-    </div>
-</div>
-
-<!-- Users Cards -->
-<div class="space-y-4">
-    <?php if (!empty($users)): ?>
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            <?php foreach ($users as $user): ?>
-                <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6 hover:shadow-md transition-shadow duration-200">
-                    <!-- User Header -->
-                    <div class="flex items-center justify-between mb-4">
-                        <div class="flex items-center space-x-3">
-                            <div class="w-12 h-12 bg-purple-600 rounded-full flex items-center justify-center">
-                                <i class="fas fa-user text-white"></i>
-                            </div>
-                            <div>
-                                <h3 class="font-semibold text-gray-900"><?= esc($user['full_name']) ?></h3>
-                                <p class="text-sm text-gray-500">@<?= esc($user['username']) ?></p>
-                            </div>
-                        </div>
-                        <div class="flex items-center space-x-1">
-                            <a href="<?= base_url('dashboard/user-management/view/' . $user['id']) ?>"
-                               class="text-blue-600 hover:text-blue-900 p-1.5 rounded-lg hover:bg-blue-50 transition-colors duration-200"
-                               title="View">
-                                <i class="fas fa-eye text-sm"></i>
-                            </a>
-                            <a href="<?= base_url('dashboard/user-management/edit/' . $user['id']) ?>"
-                               class="text-purple-600 hover:text-purple-900 p-1.5 rounded-lg hover:bg-purple-50 transition-colors duration-200"
-                               title="Edit">
-                                <i class="fas fa-edit text-sm"></i>
-                            </a>
-                            <?php if ($user['role'] !== 'superadmin' || hasRole('superadmin')): ?>
-                                <?php if ($user['id'] != session()->get('user_id')): ?>
-                                    <a href="<?= base_url('dashboard/user-management/delete/' . $user['id']) ?>"
-                                       onclick="return confirm('Are you sure you want to delete this user?')"
-                                       class="text-red-600 hover:text-red-900 p-1.5 rounded-lg hover:bg-red-50 transition-colors duration-200"
-                                       title="Delete">
-                                        <i class="fas fa-trash text-sm"></i>
-                                    </a>
-                                <?php endif; ?>
-                            <?php endif; ?>
-                        </div>
-                    </div>
-
-                    <!-- User Details -->
-                    <div class="space-y-3">
-                        <!-- Email -->
-                        <div>
-                            <span class="text-sm text-gray-600">Email:</span>
-                            <div class="mt-1">
-                                <a href="mailto:<?= esc($user['email']) ?>"
-                                   class="text-purple-600 hover:text-purple-700 text-sm font-medium">
-                                    <?= esc($user['email']) ?>
-                                </a>
-                            </div>
-                        </div>
-
-                        <!-- Role -->
-                        <div class="flex items-center justify-between">
-                            <span class="text-sm text-gray-600">Role:</span>
-                            <?php
-                            $roleConfig = match($user['role']) {
-                                'superadmin' => ['bg-red-100 text-red-800', 'fas fa-crown', 'Super Admin'],
-                                'admin' => ['bg-purple-100 text-purple-800', 'fas fa-shield-alt', 'Admin'],
-                                'technician' => ['bg-green-100 text-green-800', 'fas fa-cog', 'Technician'],
-                                'user' => ['bg-gray-100 text-gray-800', 'fas fa-user', 'User'],
-                                default => ['bg-gray-100 text-gray-800', 'fas fa-question', 'Unknown']
-                            };
-                            ?>
-                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium <?= $roleConfig[0] ?>">
-                                <i class="<?= $roleConfig[1] ?> mr-1"></i>
-                                <?= $roleConfig[2] ?>
-                            </span>
-                        </div>
-
-                        <!-- Status -->
-                        <div class="flex items-center justify-between">
-                            <span class="text-sm text-gray-600">Status:</span>
-                            <?php
-                            $statusConfig = match($user['status']) {
-                                'active' => ['bg-green-100 text-green-800', 'fas fa-check-circle'],
-                                'inactive' => ['bg-gray-100 text-gray-800', 'fas fa-pause-circle'],
-                                'suspended' => ['bg-red-100 text-red-800', 'fas fa-ban'],
-                                default => ['bg-gray-100 text-gray-800', 'fas fa-question-circle']
-                            };
-                            ?>
-                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium <?= $statusConfig[0] ?>">
-                                <i class="<?= $statusConfig[1] ?> mr-1"></i>
-                                <?= ucfirst($user['status']) ?>
-                            </span>
-                        </div>
-
-                        <!-- Last Login -->
-                        <div class="flex items-center justify-between">
-                            <span class="text-sm text-gray-600">Last Login:</span>
-                            <span class="text-sm text-gray-500">
-                                <?php if (!empty($user['last_login'])): ?>
-                                    <?= formatNepaliDateTime($user['last_login'], 'short') ?>
-                                <?php else: ?>
-                                    <span class="text-gray-400">कहिल्यै नभएको</span>
-                                <?php endif; ?>
-                            </span>
-                        </div>
-                    </div>
+<!-- User Cards -->
+<?php if (!empty($users)): ?>
+    <ul aria-label="System users" class="directory-grid">
+        <?php foreach ($users as $user): ?>
+            <?php
+            $roleConfig = match($user['role']) {
+                'superadmin' => ['bg-red-100 text-red-800', 'Super Admin'],
+                'admin' => ['bg-purple-100 text-purple-800', 'Admin'],
+                'technician' => ['bg-green-100 text-green-800', 'Technician'],
+                'user' => ['bg-slate-100 text-slate-600', 'User'],
+                default => ['bg-slate-100 text-slate-600', 'Unknown']
+            };
+            $statusClass = match($user['status']) {
+                'active' => 'bg-green-100 text-green-800',
+                'suspended' => 'bg-red-100 text-red-800',
+                default => 'bg-slate-100 text-slate-600'
+            };
+            ?>
+            <li class="directory-card">
+                <div class="min-w-0 [overflow-wrap:anywhere]">
+                    <h2 class="directory-card-title"><?= esc($user['full_name']) ?></h2>
+                    <p class="mt-1 text-xs leading-5 text-slate-500">@<?= esc($user['username']) ?></p>
                 </div>
-            <?php endforeach; ?>
-        </div>
-
-        <!-- Pagination -->
-        <?php if (isset($pager) && $pager): ?>
-            <div class="mt-6">
-                <?= renderPagination($pager) ?>
-            </div>
-        <?php endif; ?>
-    <?php else: ?>
-        <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-16 text-center">
-            <div class="text-gray-500">
-                <i class="fas fa-users text-5xl mb-4 text-gray-300"></i>
-                <p class="text-lg font-medium mb-2 text-gray-900">No users found</p>
-                <p class="text-sm mb-6">Get started by adding your first user.</p>
-                <a href="<?= base_url('dashboard/user-management/create') ?>"
-                   class="inline-flex items-center px-6 py-3 bg-purple-600 text-white font-semibold rounded-lg hover:bg-purple-700 transition-all duration-200 shadow-sm">
-                    <i class="fas fa-plus mr-2"></i>Add User
-                </a>
-            </div>
-        </div>
+                <dl class="directory-card-details">
+                    <div>
+                        <dt>Email</dt>
+                        <dd>
+                            <a href="mailto:<?= esc($user['email'], 'attr') ?>" class="text-purple-600 hover:text-purple-700"><?= esc($user['email']) ?></a>
+                        </dd>
+                    </div>
+                    <div>
+                        <dt>Role</dt>
+                        <dd><span class="inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium <?= $roleConfig[0] ?>"><?= $roleConfig[1] ?></span></dd>
+                    </div>
+                    <div>
+                        <dt>Status</dt>
+                        <dd><span class="inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium <?= $statusClass ?>"><?= esc(ucfirst($user['status'])) ?></span></dd>
+                    </div>
+                    <div>
+                        <dt>Last Login</dt>
+                        <dd><?= !empty($user['last_login']) ? formatNepaliDateTime($user['last_login'], 'short') : 'कहिल्यै नभएको' ?></dd>
+                    </div>
+                </dl>
+                <div class="directory-card-actions">
+                    <a href="<?= base_url('dashboard/user-management/view/' . $user['id']) ?>"
+                       aria-label="View <?= esc($user['full_name'], 'attr') ?>" class="directory-action">View</a>
+                    <?php if (canManageStaffAccount($user['role'])): ?>
+                        <a href="<?= base_url('dashboard/user-management/edit/' . $user['id']) ?>"
+                           aria-label="Edit <?= esc($user['full_name'], 'attr') ?>" class="directory-action">Edit</a>
+                    <?php endif; ?>
+                    <?php if (canManageStaffAccount($user['role']) && $user['id'] != session()->get('user_id')): ?>
+                        <form action="<?= base_url('dashboard/user-management/delete/' . $user['id']) ?>" method="post" class="flex min-w-0 flex-1" onsubmit="return confirm('Are you sure you want to delete this user?')">
+                            <?= csrf_field() ?>
+                            <button type="submit"
+                               aria-label="Delete <?= esc($user['full_name'], 'attr') ?>" class="directory-action directory-action-danger">Delete</button>
+                        </form>
+                    <?php endif; ?>
+                </div>
+            </li>
+        <?php endforeach; ?>
+    </ul>
+    <?php if (isset($pager) && $pager): ?>
+        <div class="mt-6"><?= renderPagination($pager) ?></div>
     <?php endif; ?>
-</div>
+<?php else: ?>
+    <div class="rounded-xl border border-slate-200 bg-white px-6 py-12 text-center text-slate-500 shadow-sm">
+        <i class="fas fa-users mb-4 text-4xl" aria-hidden="true"></i>
+        <h2 class="text-lg font-medium text-slate-900">No users found</h2>
+        <p class="mt-1 text-sm">Get started by adding your first user.</p>
+        <a href="<?= base_url('dashboard/user-management/create') ?>"
+           class="mt-4 inline-flex min-h-11 items-center rounded-lg bg-purple-600 px-4 py-2 text-sm font-semibold text-white hover:bg-purple-700">Add User</a>
+    </div>
+<?php endif; ?>
 
 <?= $this->endSection() ?>
 
@@ -283,13 +185,10 @@ function sendSms() {
     fetch('<?= base_url('dashboard/sms/bulk') ?>', {
         method: 'POST',
         headers: {
-            'Content-Type': 'application/json',
+            'Accept': 'application/json',
             'X-Requested-With': 'XMLHttpRequest',
-            'X-CSRF-TOKEN': '<?= csrf_token() ?>'
-        },
-        body: JSON.stringify({
-            '<?= csrf_token() ?>': '<?= csrf_hash() ?>'
-        })
+            [<?= json_encode(csrf_header()) ?>]: <?= json_encode(csrf_hash()) ?>
+        }
     })
     .then(response => response.json())
     .then(data => {

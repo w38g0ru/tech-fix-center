@@ -80,10 +80,11 @@
                     <div class="relative group bg-gray-100 rounded-lg overflow-hidden">
                         <!-- Photo -->
                         <div class="aspect-square">
-                            <img src="<?= base_url('dashboard/photos/serve/' . $photo['file_name']) ?>" 
+                            <img src="<?= esc(base_url('dashboard/photos/serve/' . rawurlencode($photo['file_name'])), 'attr') ?>"
                                  alt="<?= esc($photo['description'] ?? 'Job photo') ?>"
                                  class="w-full h-full object-cover cursor-pointer hover:scale-105 transition-transform duration-200"
-                                 onclick="openPhotoModal('<?= base_url('dashboard/photos/serve/' . $photo['file_name']) ?>', '<?= esc($photo['description'] ?? '') ?>')">
+                                 data-description="<?= esc($photo['description'] ?? '', 'attr') ?>"
+                                 onclick="openPhotoModal(this.src, this.dataset.description)">
                         </div>
                         
                         <!-- Overlay -->
@@ -95,11 +96,13 @@
                                 </a>
                                 <?php helper('auth'); ?>
                                 <?php if (canDeleteJob()): ?>
-                                    <a href="<?= base_url('dashboard/photos/delete/' . $photo['id']) ?>" 
-                                       onclick="return confirm('Are you sure you want to delete this photoproof?')"
-                                       class="p-2 bg-white rounded-full text-gray-700 hover:text-red-600">
-                                        <i class="fas fa-trash"></i>
-                                    </a>
+                                    <form action="<?= base_url('dashboard/photos/delete/' . $photo['id']) ?>" method="post" class="inline-flex" onsubmit="return confirm('Are you sure you want to delete this photoproof?')">
+                                        <?= csrf_field() ?>
+                                        <button type="submit"
+                                           class="p-2 bg-white rounded-full text-gray-700 hover:text-red-600">
+                                            <i class="fas fa-trash"></i>
+                                        </button>
+                                    </form>
                                 <?php endif; ?>
                             </div>
                         </div>

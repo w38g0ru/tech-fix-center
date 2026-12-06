@@ -12,13 +12,10 @@ class ActivityLogFilter implements FilterInterface
         'jobs'           => 'job',
         'users'          => 'user',
         'technicians'    => 'technician',
-        'inventory'      => 'inventory item',
         'dispatch'       => 'dispatch',
         'referred'       => 'referred job',
-        'movements'      => 'inventory movement',
         'photos'         => 'photo',
-        'bug-reports'    => 'bug report',
-        'parts-requests' => 'parts request'
+        'bug-reports'    => 'bug report'
     ];
 
     private array $skipPaths = [

@@ -88,10 +88,12 @@
                     <div class="relative group bg-gray-50 rounded-lg overflow-hidden">
                         <!-- Photo -->
                         <div class="aspect-w-1 aspect-h-1">
-                            <img src="<?= base_url('dashboard/photos/serve/' . $photo['file_name']) ?>" 
+                            <img src="<?= esc(base_url('dashboard/photos/serve/' . rawurlencode($photo['file_name'])), 'attr') ?>"
                                  alt="<?= esc($photo['description'] ?? 'Dispatch photo') ?>"
                                  class="w-full h-48 object-cover cursor-pointer hover:opacity-75 transition-opacity"
-                                 onclick="openPhotoModal('<?= base_url('dashboard/photos/serve/' . $photo['file_name']) ?>', '<?= esc($photo['description'] ?? '') ?>', '<?= esc($photo['photo_type']) ?>')">
+                                 data-description="<?= esc($photo['description'] ?? '', 'attr') ?>"
+                                 data-photo-type="<?= esc($photo['photo_type'], 'attr') ?>"
+                                 onclick="openPhotoModal(this.src, this.dataset.description, this.dataset.photoType)">
                         </div>
                         
                         <!-- Photo Info -->
@@ -120,7 +122,9 @@
                                    title="View Details">
                                     <i class="fas fa-eye text-xs"></i>
                                 </a>
-                                <button onclick="downloadPhoto('<?= base_url('dashboard/photos/serve/' . $photo['file_name']) ?>', '<?= esc($photo['file_name']) ?>')"
+                                <button type="button" onclick="downloadPhoto(this.dataset.url, this.dataset.filename)"
+                                        data-url="<?= esc(base_url('dashboard/photos/serve/' . rawurlencode($photo['file_name'])), 'attr') ?>"
+                                        data-filename="<?= esc($photo['file_name'], 'attr') ?>"
                                         class="inline-flex items-center justify-center w-8 h-8 bg-white bg-opacity-90 hover:bg-opacity-100 rounded-full text-gray-600 hover:text-green-600 transition-colors"
                                         title="Download">
                                     <i class="fas fa-download text-xs"></i>

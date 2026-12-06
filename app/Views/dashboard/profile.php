@@ -92,17 +92,14 @@
                 <h3 class="text-lg font-medium text-gray-900 mb-4">Quick Actions</h3>
                 
                 <div class="space-y-3">
-                    <a href="<?= base_url('dashboard/settings') ?>" 
-                       class="w-full inline-flex items-center justify-center px-4 py-2 border border-gray-300 rounded-md text-sm font-medium text-gray-700 hover:bg-gray-50">
-                        <i class="fas fa-cog mr-2"></i>
-                        Account Settings
-                    </a>
-                    
-                    <a href="<?= base_url('auth/logout') ?>" 
-                       class="w-full inline-flex items-center justify-center px-4 py-2 border border-red-300 rounded-md text-sm font-medium text-red-700 hover:bg-red-50">
-                        <i class="fas fa-sign-out-alt mr-2"></i>
-                        Logout
-                    </a>
+                    <form action="<?= base_url('auth/logout') ?>" method="post" class="w-full">
+                        <?= csrf_field() ?>
+                        <button type="submit"
+                           class="w-full inline-flex items-center justify-center px-4 py-2 border border-red-300 rounded-md text-sm font-medium text-red-700 hover:bg-red-50">
+                            <i class="fas fa-sign-out-alt mr-2"></i>
+                            Logout
+                        </button>
+                    </form>
                 </div>
             </div>
         </div>

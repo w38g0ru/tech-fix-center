@@ -29,7 +29,7 @@ class ServiceCenters extends BaseController
         }
 
         $perPage = 20; // Items per page
-        $serviceCenters = $this->serviceCenterModel->getServiceCentersWithJobCounts($perPage);
+        $serviceCenters = $this->serviceCenterModel->orderBy('name', 'ASC')->paginate($perPage);
 
         $data = [
             'title' => 'Service Centers',

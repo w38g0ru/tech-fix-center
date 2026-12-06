@@ -217,11 +217,13 @@
                     <i class="fas fa-print mr-2"></i>Print Report
                 </button>
                 
-                <a href="<?= base_url('dashboard/bug-reports/delete/' . $bugReport['id']) ?>" 
-                   onclick="return confirm('Are you sure you want to delete this bug report?')"
-                   class="w-full inline-flex items-center justify-center px-4 py-2 border border-red-300 rounded-lg text-sm font-medium text-red-700 hover:bg-red-50 transition-colors duration-200">
-                    <i class="fas fa-trash mr-2"></i>Delete Report
-                </a>
+                <form action="<?= base_url('dashboard/bug-reports/delete/' . $bugReport['id']) ?>" method="post" class="w-full" onsubmit="return confirm('Are you sure you want to delete this bug report?')">
+                    <?= csrf_field() ?>
+                    <button type="submit"
+                       class="w-full inline-flex items-center justify-center px-4 py-2 border border-red-300 rounded-lg text-sm font-medium text-red-700 hover:bg-red-50 transition-colors duration-200">
+                        <i class="fas fa-trash mr-2"></i>Delete Report
+                    </button>
+                </form>
             </div>
         </div>
     </div>

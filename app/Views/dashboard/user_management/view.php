@@ -2,6 +2,8 @@
 
 <?= $this->section('content') ?>
 
+<?php $canManageAccount = canManageStaffAccount($user['role']); ?>
+
 <div class="flex items-center justify-between mb-6">
     <div>
         <h1 class="text-2xl font-semibold text-gray-900">User Details</h1>
@@ -15,11 +17,13 @@
             Send SMS
         </button>
         <?php endif; ?>
-        <a href="<?= base_url('dashboard/user-management/edit/' . $user['id']) ?>"
-           class="inline-flex items-center px-4 py-2 bg-primary-600 border border-transparent rounded-md font-semibold text-xs text-white uppercase tracking-widest hover:bg-primary-700">
-            <i class="fas fa-edit mr-2"></i>
-            Edit User
-        </a>
+        <?php if ($canManageAccount): ?>
+            <a href="<?= base_url('dashboard/user-management/edit/' . $user['id']) ?>"
+               class="inline-flex items-center px-4 py-2 bg-primary-600 border border-transparent rounded-md font-semibold text-xs text-white uppercase tracking-widest hover:bg-primary-700">
+                <i class="fas fa-edit mr-2"></i>
+                Edit User
+            </a>
+        <?php endif; ?>
         <a href="<?= base_url('dashboard/user-management') ?>"
            class="inline-flex items-center px-4 py-2 bg-gray-600 border border-transparent rounded-md font-semibold text-xs text-white uppercase tracking-widest hover:bg-gray-700">
             <i class="fas fa-arrow-left mr-2"></i>
@@ -179,7 +183,7 @@
                 $roleConfig = match($user['role']) {
                     'superadmin' => ['bg-red-100 text-red-800', 'fas fa-crown', 'Super Admin', 'Full system access'],
                     'admin' => ['bg-purple-100 text-purple-800', 'fas fa-shield-alt', 'Admin', 'Can manage users and jobs'],
-                    'technician' => ['bg-green-100 text-green-800', 'fas fa-cog', 'Technician', 'Can manage jobs and inventory'],
+                    'technician' => ['bg-green-100 text-green-800', 'fas fa-cog', 'Technician', 'Can manage jobs'],
                     'user' => ['bg-gray-100 text-gray-800', 'fas fa-user', 'User', 'Limited access'],
                     default => ['bg-gray-100 text-gray-800', 'fas fa-question', 'Unknown', 'Unknown permissions']
                 };
@@ -258,13 +262,15 @@
                     Send Email
                 </a>
 
-                <a href="<?= base_url('dashboard/user-management/edit/' . $user['id']) ?>"
-                   class="w-full inline-flex items-center justify-center px-4 py-2 border border-gray-300 rounded-md text-sm font-medium text-gray-700 hover:bg-gray-50">
-                    <i class="fas fa-edit mr-2"></i>
-                    Edit User
-                </a>
-                
-                <?php if ($user['status'] === 'active'): ?>
+                <?php if ($canManageAccount): ?>
+                    <a href="<?= base_url('dashboard/user-management/edit/' . $user['id']) ?>"
+                       class="w-full inline-flex items-center justify-center px-4 py-2 border border-gray-300 rounded-md text-sm font-medium text-gray-700 hover:bg-gray-50">
+                        <i class="fas fa-edit mr-2"></i>
+                        Edit User
+                    </a>
+                <?php endif; ?>
+
+                <?php if ($canManageAccount && $user['status'] === 'active' && (int) $user['id'] !== (int) session('user_id')): ?>
                     <form action="<?= base_url('dashboard/user-management/updateStatus/' . $user['id']) ?>" method="POST" class="w-full">
                         <?= csrf_field() ?>
                         <input type="hidden" name="status" value="suspended">
@@ -275,7 +281,7 @@
                             Suspend User
                         </button>
                     </form>
-                <?php else: ?>
+                <?php elseif ($canManageAccount && $user['status'] !== 'active'): ?>
                     <form action="<?= base_url('dashboard/user-management/updateStatus/' . $user['id']) ?>" method="POST" class="w-full">
                         <?= csrf_field() ?>
                         <input type="hidden" name="status" value="active">
@@ -306,13 +312,10 @@ function sendSmsToUser(userId) {
     fetch('<?= base_url('dashboard/sms/user/') ?>' + userId, {
         method: 'POST',
         headers: {
-            'Content-Type': 'application/json',
+            'Accept': 'application/json',
             'X-Requested-With': 'XMLHttpRequest',
-            'X-CSRF-TOKEN': '<?= csrf_token() ?>'
-        },
-        body: JSON.stringify({
-            '<?= csrf_token() ?>': '<?= csrf_hash() ?>'
-        })
+            [<?= json_encode(csrf_header()) ?>]: <?= json_encode(csrf_hash()) ?>
+        }
     })
     .then(response => response.json())
     .then(data => {

@@ -52,7 +52,6 @@
                     <option value="Job" <?= (old('photo_type') === 'Job' || $preSelectedType === 'Job') ? 'selected' : '' ?>>📱 Job Photoproof (Link to Job)</option>
                     <option value="Dispatch" <?= (old('photo_type') === 'Dispatch' || $preSelectedType === 'Dispatch') ? 'selected' : '' ?>>📦 Dispatch Photoproof (Link to Dispatch)</option>
                     <option value="Received" <?= (old('photo_type') === 'Received' || $preSelectedType === 'Received') ? 'selected' : '' ?>>✅ Received Photoproof (Link to Dispatch)</option>
-                    <option value="Inventory" <?= (old('photo_type') === 'Inventory' || $preSelectedType === 'Inventory') ? 'selected' : '' ?>>📦 Inventory Photoproof (Link to Inventory)</option>
                 </select>
                 <?php if (session('errors.photo_type')): ?>
                     <p class="mt-1 text-sm text-red-600"><?= session('errors.photo_type') ?></p>
@@ -77,8 +76,7 @@
                 <p class="mt-1 text-sm text-gray-500">
                     <strong>📱 Job Photoproof:</strong> Before/after photos of repair work (requires job selection)<br>
                     <strong>📦 Dispatch Photoproof:</strong> Photos when sending items to external service (requires dispatch selection)<br>
-                    <strong>✅ Received Photoproof:</strong> Photos when items return from external service (requires dispatch selection)<br>
-                    <strong>📦 Inventory Photoproof:</strong> Photos of inventory items for identification (requires inventory selection)
+                    <strong>✅ Received Photoproof:</strong> Photos when items return from external service (requires dispatch selection)
                 </p>
             </div>
 
@@ -147,39 +145,6 @@
                         <p class="mt-1 text-sm text-red-600"><?= session('errors.referred_id') ?></p>
                     <?php endif; ?>
                     <p class="mt-1 text-sm text-gray-500">Select the dispatch item this photoproof is related to</p>
-                </div>
-
-                <!-- Related Inventory Item -->
-                <div id="inventory_field" style="display: none;">
-                    <label for="inventory_id" class="block text-sm font-medium text-gray-700 mb-2">
-                        Related Inventory Item <span class="text-red-500">*</span>
-                    </label>
-                    <select id="inventory_id"
-                            name="inventory_id"
-                            onchange="showInventoryDetails()"
-                            class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-primary-500 focus:border-primary-500 <?= session('errors.inventory_id') ? 'border-red-500' : '' ?>">
-                        <option value="">Select an inventory item</option>
-                        <?php if (!empty($inventory)): ?>
-                            <?php foreach ($inventory as $item): ?>
-                                <option value="<?= $item['id'] ?>"
-                                        data-device="<?= esc($item['device_name']) ?>"
-                                        data-brand="<?= esc($item['brand'] ?? '') ?>"
-                                        data-model="<?= esc($item['model'] ?? '') ?>"
-                                        data-stock="<?= esc($item['total_stock']) ?>"
-                                        <?= (old('inventory_id') == $item['id'] || $preSelectedInventoryId == $item['id']) ? 'selected' : '' ?>>
-                                    Item #<?= $item['id'] ?> - <?= esc($item['device_name']) ?>
-                                    <?php if (!empty($item['brand'])): ?>
-                                        (<?= esc($item['brand']) ?>)
-                                    <?php endif; ?>
-                                    - Stock: <?= esc($item['total_stock']) ?>
-                                </option>
-                            <?php endforeach; ?>
-                        <?php endif; ?>
-                    </select>
-                    <?php if (session('errors.inventory_id')): ?>
-                        <p class="mt-1 text-sm text-red-600"><?= session('errors.inventory_id') ?></p>
-                    <?php endif; ?>
-                    <p class="mt-1 text-sm text-gray-500">Select the inventory item this photoproof is related to</p>
                 </div>
 
                 <!-- No Link Option -->
@@ -278,7 +243,6 @@ function toggleRelatedFields() {
     const relatedSection = document.getElementById('related_item_section');
     const jobField = document.getElementById('job_field');
     const referredField = document.getElementById('referred_field');
-    const inventoryField = document.getElementById('inventory_field');
     const noLinkField = document.getElementById('no_link_field');
     const selectionGuide = document.getElementById('selection_guide');
     const guideText = document.getElementById('guide_text');
@@ -287,14 +251,12 @@ function toggleRelatedFields() {
     relatedSection.style.display = 'none';
     jobField.style.display = 'none';
     referredField.style.display = 'none';
-    inventoryField.style.display = 'none';
     noLinkField.style.display = 'none';
     selectionGuide.style.display = 'none';
 
     // Clear required attributes
     document.getElementById('job_id').removeAttribute('required');
     document.getElementById('referred_id').removeAttribute('required');
-    document.getElementById('inventory_id').removeAttribute('required');
 
     // Show relevant field based on photo type
     if (photoType === 'Job') {
@@ -309,12 +271,6 @@ function toggleRelatedFields() {
         selectionGuide.style.display = 'block';
         guideText.textContent = 'Now select which dispatch item this photoproof is related to';
         document.getElementById('referred_id').setAttribute('required', 'required');
-    } else if (photoType === 'Inventory') {
-        relatedSection.style.display = 'block';
-        inventoryField.style.display = 'block';
-        selectionGuide.style.display = 'block';
-        guideText.textContent = 'Now select which inventory item this photoproof is related to';
-        document.getElementById('inventory_id').setAttribute('required', 'required');
     } else if (photoType) {
         // If a photo type is selected but doesn't require linking
         relatedSection.style.display = 'block';
@@ -332,7 +288,7 @@ function previewFiles(input) {
     const container = document.getElementById('preview-container');
     
     // Clear previous previews
-    container.innerHTML = '';
+    container.replaceChildren();
     
     if (input.files && input.files.length > 0) {
         previewDiv.classList.remove('hidden');
@@ -343,14 +299,14 @@ function previewFiles(input) {
                 reader.onload = function(e) {
                     const div = document.createElement('div');
                     div.className = 'relative';
-                    div.innerHTML = `
-                        <img src="${e.target.result}" 
-                             alt="Preview ${index + 1}" 
-                             class="w-full h-24 object-cover rounded-lg border">
-                        <div class="absolute bottom-1 left-1 right-1 bg-black bg-opacity-50 text-white text-xs p-1 rounded text-center">
-                            ${file.name}
-                        </div>
-                    `;
+                    const image = document.createElement('img');
+                    image.src = e.target.result;
+                    image.alt = 'Preview ' + (index + 1);
+                    image.className = 'w-full h-24 object-cover rounded-lg border';
+                    const caption = document.createElement('div');
+                    caption.className = 'absolute bottom-1 left-1 right-1 bg-black bg-opacity-50 text-white text-xs p-1 rounded text-center';
+                    caption.textContent = file.name;
+                    div.append(image, caption);
                     container.appendChild(div);
                 };
                 reader.readAsDataURL(file);
@@ -361,47 +317,30 @@ function previewFiles(input) {
     }
 }
 
+function showSelectionDetails(title, name, details) {
+    const guide = document.getElementById('guide_text');
+    const heading = document.createElement('strong');
+    heading.textContent = name;
+    guide.replaceChildren(document.createTextNode(title), heading);
+
+    for (const detail of details) {
+        guide.append(document.createElement('br'), document.createTextNode(detail));
+    }
+}
+
 function showJobDetails() {
-    const jobSelect = document.getElementById('job_id');
-    const selectedOption = jobSelect.options[jobSelect.selectedIndex];
-
-    if (selectedOption.value) {
-        const device = selectedOption.getAttribute('data-device');
-        const customer = selectedOption.getAttribute('data-customer');
-        const status = selectedOption.getAttribute('data-status');
-
-        const guideText = document.getElementById('guide_text');
-        guideText.innerHTML = `Selected Job: <strong>${device}</strong><br>Customer: ${customer}<br>Status: ${status}`;
+    const selectedOption = document.getElementById('job_id').selectedOptions[0];
+    if (selectedOption?.value) {
+        const {device, customer, status} = selectedOption.dataset;
+        showSelectionDetails('Selected Job: ', device, ['Customer: ' + customer, 'Status: ' + status]);
     }
 }
 
 function showDispatchDetails() {
-    const dispatchSelect = document.getElementById('referred_id');
-    const selectedOption = dispatchSelect.options[dispatchSelect.selectedIndex];
-
-    if (selectedOption.value) {
-        const customer = selectedOption.getAttribute('data-customer');
-        const device = selectedOption.getAttribute('data-device');
-        const status = selectedOption.getAttribute('data-status');
-        const referredTo = selectedOption.getAttribute('data-referred-to');
-
-        const guideText = document.getElementById('guide_text');
-        guideText.innerHTML = `Selected Dispatch: <strong>${customer}</strong><br>Device: ${device}<br>Status: ${status}<br>Referred to: ${referredTo}`;
-    }
-}
-
-function showInventoryDetails() {
-    const inventorySelect = document.getElementById('inventory_id');
-    const selectedOption = inventorySelect.options[inventorySelect.selectedIndex];
-
-    if (selectedOption.value) {
-        const device = selectedOption.getAttribute('data-device');
-        const brand = selectedOption.getAttribute('data-brand');
-        const model = selectedOption.getAttribute('data-model');
-        const stock = selectedOption.getAttribute('data-stock');
-
-        const guideText = document.getElementById('guide_text');
-        guideText.innerHTML = `Selected Item: <strong>${device}</strong><br>Brand: ${brand}<br>Model: ${model}<br>Stock: ${stock}`;
+    const selectedOption = document.getElementById('referred_id').selectedOptions[0];
+    if (selectedOption?.value) {
+        const {customer, device, status, referredTo} = selectedOption.dataset;
+        showSelectionDetails('Selected Dispatch: ', customer, ['Device: ' + device, 'Status: ' + status, 'Referred to: ' + referredTo]);
     }
 }
 
@@ -412,7 +351,6 @@ document.addEventListener('DOMContentLoaded', function() {
     // Show details if items are pre-selected (from old input)
     showJobDetails();
     showDispatchDetails();
-    showInventoryDetails();
 });
 </script>
 

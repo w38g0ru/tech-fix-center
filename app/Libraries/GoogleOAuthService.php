@@ -32,8 +32,9 @@ class GoogleOAuthService
     /**
      * Get Google OAuth login URL
      */
-    public function getAuthUrl(): string
+    public function getAuthUrl(string $state): string
     {
+        $this->client->setState($state);
         return $this->client->createAuthUrl();
     }
 

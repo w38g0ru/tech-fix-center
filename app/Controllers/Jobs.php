@@ -5,9 +5,11 @@ namespace App\Controllers;
 use App\Models\JobModel;
 use App\Models\UserModel;
 use App\Models\AdminUserModel;
+use App\Models\DeviceBrandModel;
 use App\Models\PhotoModel;
 use App\Models\ServiceCenterModel;
 use App\Libraries\SmsService;
+use CodeIgniter\I18n\Time;
 
 class Jobs extends BaseController
 {
@@ -56,6 +58,9 @@ class Jobs extends BaseController
             $jobs = $this->jobModel->getJobsWithDetails($perPage);
         }
 
+        $statsEnd = new \DateTimeImmutable();
+        $statsStart = $statsEnd->modify('-30 days');
+
         $data = [
             'title' => 'Jobs',
             'jobs' => $jobs,
@@ -63,7 +68,10 @@ class Jobs extends BaseController
             'status' => $status,
             'userRole' => $userRole,
             'isAdmin' => $isAdmin,
-            'jobStats' => $this->jobModel->getJobStats(),
+            'jobStats' => $this->jobModel->getJobStats(
+                $statsStart->format('Y-m-d H:i:s'),
+                $statsEnd->format('Y-m-d H:i:s')
+            ),
             'pager' => $this->jobModel->pager
         ];
 
@@ -72,16 +80,83 @@ class Jobs extends BaseController
 
     public function create()
     {
+        $technicians = $this->adminUserModel->getAvailableTechnicians();
+        $defaultTechnician = null;
+        foreach ($technicians as $technician) {
+            if ($defaultTechnician === null || $technician['active_jobs'] > $defaultTechnician['active_jobs']) {
+                $defaultTechnician = $technician;
+            }
+        }
+
         $data = [
             'title' => 'Create New Job',
-            'users' => $this->userModel->findAll(),
-            'technicians' => $this->adminUserModel->getAvailableTechnicians(),
+            'defaultReturnDate' => Time::now(config('App')->appTimezone)->addDays(1)->format('Y-m-d'),
+            'defaultTechnicianId' => (string) ($defaultTechnician['id'] ?? ''),
+            'technicians' => $technicians,
             'serviceCenters' => $this->serviceCenterModel->getActiveServiceCenters(),
             'jobStatuses' => $this->jobModel->getJobStatuses(),
-            'dispatchTypes' => $this->jobModel->getDispatchTypes()
+            'deviceBrands' => model(DeviceBrandModel::class)->orderBy('category')->orderBy('brand')->findAll(),
         ];
 
         return view('dashboard/jobs/create', $data);
+    }
+
+    public function lookupWalkInCustomer()
+    {
+        $response = $this->response->setHeader('Cache-Control', 'no-store');
+        $mobile = $this->normalizeWalkInMobile($this->request->getPost('mobile'));
+
+        if ($mobile === null) {
+            return $response->setStatusCode(422)->setJSON(['message' => 'Enter a valid mobile number.']);
+        }
+
+        return $response->setJSON(['names' => $this->jobModel->getWalkInNamesByMobile($mobile)]);
+    }
+
+    private function normalizeWalkInMobile($value): ?string
+    {
+        if (!is_string($value)) {
+            return null;
+        }
+
+        $value = trim($value);
+        if (!preg_match('/^\+?[0-9 ().-]+$/D', $value)) {
+            return null;
+        }
+
+        $digits = str_replace([' ', '-', '.', '(', ')', '+'], '', $value);
+        if (!ctype_digit($digits) || strlen($digits) < 8 || strlen($digits) > 15) {
+            return null;
+        }
+
+        return strlen($digits) === 13 && str_starts_with($digits, '977') ? substr($digits, 3) : $digits;
+    }
+
+    public function storeDeviceBrand()
+    {
+        $deviceBrandModel = model(DeviceBrandModel::class);
+        $entry = [];
+        foreach (['category', 'brand'] as $field) {
+            $value = $this->request->getPost($field);
+            $entry[$field] = is_string($value) ? trim($value) : '';
+        }
+
+        if (!$deviceBrandModel->validate($entry)) {
+            return $this->response->setStatusCode(422)->setJSON([
+                'message' => implode(' ', $deviceBrandModel->errors()),
+                'csrfHash' => csrf_hash(),
+            ]);
+        }
+
+        $deviceBrand = $deviceBrandModel->findOrCreate($entry);
+        if ($deviceBrand === null) {
+            return $this->response->setStatusCode(500)->setJSON([
+                'message' => 'Could not add the device option. Please try again.',
+                'csrfHash' => csrf_hash(),
+            ]);
+        }
+
+        return $this->response->setJSON(['deviceBrand' => $deviceBrand, 'csrfHash' => csrf_hash()]);
     }
 
     public function store()
@@ -93,26 +168,61 @@ class Jobs extends BaseController
         $walkInCustomerMobile = $this->request->getPost('walk_in_customer_mobile');
 
         // Validate customer type selection
-        if (empty($customerType)) {
-            return redirect()->back()->withInput()->with('error', 'Please select a customer type.');
+        if (!in_array($customerType, ['walk_in', 'existing'], true)) {
+            return redirect()->back()->withInput()->with('errors', ['customer_type' => 'Choose a customer type.']);
         }
 
         // Validate based on customer type
         if ($customerType === 'existing' && empty($userId)) {
-            return redirect()->back()->withInput()->with('error', 'Please select an existing customer.');
+            return redirect()->back()->withInput()->with('errors', ['user_id' => 'Choose an existing customer.']);
         }
 
         // For walk-in customers, clear user_id to avoid conflicts
         if ($customerType === 'walk_in') {
             $userId = null;
+            $walkInCustomerName = is_string($walkInCustomerName) ? trim($walkInCustomerName) : '';
+            if (is_string($walkInCustomerMobile)) {
+                $walkInCustomerMobile = trim($walkInCustomerMobile);
+            }
+            if ($walkInCustomerMobile !== null && $walkInCustomerMobile !== '') {
+                $walkInCustomerMobile = $this->normalizeWalkInMobile($walkInCustomerMobile);
+                if ($walkInCustomerMobile === null) {
+                    return redirect()->back()->withInput()->with('errors', ['walk_in_customer_mobile' => 'Enter a valid mobile number.']);
+                }
+                if ($walkInCustomerName === '') {
+                    $names = $this->jobModel->getWalkInNamesByMobile($walkInCustomerMobile);
+                    if (count($names) !== 1) {
+                        return redirect()->back()->withInput()->with('errors', ['walk_in_customer_name' => 'Enter or confirm the customer name for this mobile number.']);
+                    }
+                    $walkInCustomerName = $names[0];
+                }
+            }
+        }
+
+        $deviceName = $this->request->getPost('device_name');
+        if (!is_string($deviceName) || trim($deviceName) === '') {
+            return redirect()->back()->withInput()->with('errors', ['device_name' => 'Enter a device name.']);
+        }
+
+        $category = $this->request->getPost('device_category') ?? '';
+        $brandId = $this->request->getPost('brand_id') ?? '';
+        $brand = null;
+        if ($category !== '' || $brandId !== '') {
+            $brand = is_string($category) && is_string($brandId) && ctype_digit($brandId)
+                ? model(DeviceBrandModel::class)->find($brandId)
+                : null;
+            if ($brand === null || $brand['category'] !== $category) {
+                return redirect()->back()->withInput()->with('errors', ['brand_id' => 'Choose a brand for the selected category.']);
+            }
         }
 
         // Prepare job data for model validation
         $jobData = [
             'user_id' => $userId,
-            'walk_in_customer_name' => ucwords(strtolower($walkInCustomerName)),
+            'walk_in_customer_name' => $walkInCustomerName ?? '',
             'walk_in_customer_mobile' => $walkInCustomerMobile,
-            'device_name' => strtoupper(strtolower($this->request->getPost('device_name'))),
+            'device_name' => trim($deviceName),
+            'brand_id' => $brand['id'] ?? null,
             'serial_number' => $this->request->getPost('serial_number'),
             'problem' => $this->request->getPost('problem'),
             'technician_id' => $this->request->getPost('technician_id') ?: null,
@@ -124,7 +234,7 @@ class Jobs extends BaseController
 
         // Additional validation for service center when status is "Referred to Service Center"
         if ($jobData['status'] === 'Referred to Service Center' && empty($jobData['service_center_id'])) {
-            return redirect()->back()->withInput()->with('error', 'Service center is required when status is "Referred to Service Center".');
+            return redirect()->back()->withInput()->with('errors', ['service_center_id' => 'Choose a service center for this referral.']);
         }
 
         // Validate using JobModel

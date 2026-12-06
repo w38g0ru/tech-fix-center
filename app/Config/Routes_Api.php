@@ -37,8 +37,6 @@ $routes->group('api/v1', ['namespace' => 'App\Controllers\Api'], function($route
         
         // Job relationships
         $routes->get('(:num)/photos', 'JobsController::getPhotos/$1', ['as' => 'api.jobs.photos']);
-        $routes->get('(:num)/inventory-movements', 'JobsController::getInventoryMovements/$1', ['as' => 'api.jobs.inventory_movements']);
-        $routes->get('(:num)/parts-requests', 'JobsController::getPartsRequests/$1', ['as' => 'api.jobs.parts_requests']);
     });
     
     // ========================================
@@ -92,40 +90,6 @@ $routes->group('api/v1', ['namespace' => 'App\Controllers\Api'], function($route
     });
     
     // ========================================
-    // INVENTORY API ROUTES
-    // ========================================
-    
-    $routes->resource('inventory', [
-        'controller' => 'InventoryController',
-        'except' => ['new', 'edit'],
-        'filter' => 'auth'
-    ]);
-    
-    $routes->group('inventory', function($routes) {
-        $routes->get('(:num)/movements', 'InventoryController::getMovements/$1', ['as' => 'api.inventory.movements']);
-        $routes->post('(:num)/move', 'InventoryController::moveStock/$1', ['as' => 'api.inventory.move']);
-        $routes->get('low-stock', 'InventoryController::lowStock', ['as' => 'api.inventory.low_stock']);
-        $routes->get('stats', 'InventoryController::stats', ['as' => 'api.inventory.stats']);
-    });
-    
-    // ========================================
-    // PARTS REQUESTS API ROUTES
-    // ========================================
-    
-    $routes->resource('parts-requests', [
-        'controller' => 'PartsRequestsController',
-        'except' => ['new', 'edit'],
-        'filter' => 'auth'
-    ]);
-    
-    $routes->group('parts-requests', function($routes) {
-        $routes->patch('(:num)/approve', 'PartsRequestsController::approve/$1', ['as' => 'api.parts_requests.approve']);
-        $routes->patch('(:num)/reject', 'PartsRequestsController::reject/$1', ['as' => 'api.parts_requests.reject']);
-        $routes->get('pending', 'PartsRequestsController::pending', ['as' => 'api.parts_requests.pending']);
-        $routes->get('stats', 'PartsRequestsController::stats', ['as' => 'api.parts_requests.stats']);
-    });
-    
-    // ========================================
     // PHOTOS API ROUTES
     // ========================================
     
@@ -138,7 +102,6 @@ $routes->group('api/v1', ['namespace' => 'App\Controllers\Api'], function($route
     $routes->group('photos', function($routes) {
         $routes->post('upload', 'PhotosController::upload', ['as' => 'api.photos.upload']);
         $routes->get('job/(:num)', 'PhotosController::getByJob/$1', ['as' => 'api.photos.by_job']);
-        $routes->get('inventory/(:num)', 'PhotosController::getByInventory/$1', ['as' => 'api.photos.by_inventory']);
     });
     
     // ========================================
@@ -161,7 +124,6 @@ $routes->group('api/v1', ['namespace' => 'App\Controllers\Api'], function($route
         $routes->get('revenue', 'ReportsController::revenue', ['as' => 'api.reports.revenue']);
         $routes->get('technician-performance', 'ReportsController::technicianPerformance', ['as' => 'api.reports.technician_performance']);
         $routes->get('customer-analysis', 'ReportsController::customerAnalysis', ['as' => 'api.reports.customer_analysis']);
-        $routes->get('inventory-usage', 'ReportsController::inventoryUsage', ['as' => 'api.reports.inventory_usage']);
     });
     
     // ========================================

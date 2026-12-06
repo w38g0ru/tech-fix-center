@@ -85,7 +85,7 @@ class CreateUserActivityLogsTable extends Migration
             [
                 'user_id' => 1,
                 'activity_type' => 'post',
-                'details' => 'Updated inventory item (ID: 15)',
+                'details' => 'Updated job (ID: 15)',
                 'ip_address' => '127.0.0.1',
                 'user_agent' => 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
                 'created_at' => date('Y-m-d H:i:s', strtotime('-30 minutes'))

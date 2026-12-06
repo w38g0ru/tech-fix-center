@@ -457,7 +457,7 @@ function previewDispatchPhotos(input) {
     const container = document.getElementById('dispatch_preview_container');
 
     // Clear previous previews
-    container.innerHTML = '';
+    container.replaceChildren();
 
     if (input.files && input.files.length > 0) {
         previewDiv.classList.remove('hidden');
@@ -468,19 +468,20 @@ function previewDispatchPhotos(input) {
                 reader.onload = function(e) {
                     const div = document.createElement('div');
                     div.className = 'relative group';
-                    div.innerHTML = `
-                        <img src="${e.target.result}"
-                             alt="Preview ${index + 1}"
-                             class="w-full h-20 object-cover rounded-lg border border-blue-200">
-                        <div class="absolute bottom-1 left-1 right-1 bg-black bg-opacity-50 text-white text-xs p-1 rounded text-center">
-                            ${file.name.length > 15 ? file.name.substring(0, 15) + '...' : file.name}
-                        </div>
-                        <button type="button"
-                                onclick="removePhoto(this, ${index})"
-                                class="absolute top-1 right-1 bg-red-500 text-white rounded-full w-5 h-5 flex items-center justify-center text-xs opacity-0 group-hover:opacity-100 transition-opacity">
-                            ×
-                        </button>
-                    `;
+                    const image = document.createElement('img');
+                    image.src = e.target.result;
+                    image.alt = 'Preview ' + (index + 1);
+                    image.className = 'w-full h-20 object-cover rounded-lg border border-blue-200';
+                    const caption = document.createElement('div');
+                    caption.className = 'absolute bottom-1 left-1 right-1 bg-black bg-opacity-50 text-white text-xs p-1 rounded text-center';
+                    caption.textContent = file.name.length > 15 ? file.name.substring(0, 15) + '...' : file.name;
+                    const remove = document.createElement('button');
+                    remove.type = 'button';
+                    remove.className = 'absolute top-1 right-1 bg-red-500 text-white rounded-full w-5 h-5 flex items-center justify-center text-xs opacity-0 group-hover:opacity-100 transition-opacity';
+                    remove.textContent = '×';
+                    remove.setAttribute('aria-label', 'Remove ' + file.name);
+                    remove.addEventListener('click', () => removePhoto(remove));
+                    div.append(image, caption, remove);
                     container.appendChild(div);
                 };
                 reader.readAsDataURL(file);
@@ -491,7 +492,7 @@ function previewDispatchPhotos(input) {
     }
 }
 
-function removePhoto(button, index) {
+function removePhoto(button) {
     // Remove the preview
     button.parentElement.remove();
 

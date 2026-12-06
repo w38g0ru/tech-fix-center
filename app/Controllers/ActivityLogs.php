@@ -3,7 +3,6 @@
 namespace App\Controllers;
 
 use App\Models\UserActivityLogModel;
-use CodeIgniter\Controller;
 
 class ActivityLogs extends BaseController
 {
@@ -122,74 +121,6 @@ class ActivityLogs extends BaseController
         ];
 
         return view('dashboard/activity_logs/view', $data);
-    }
-
-    public function export()
-    {
-        // Check if user is logged in
-        if (!isLoggedIn()) {
-            return redirect()->to('/auth/login');
-        }
-
-        // Only admin users can export
-        if (!hasAnyRole(['superadmin', 'admin'])) {
-            return redirect()->to('/dashboard/activity-logs')->with('error', 'Access denied. Admin privileges required for export.');
-        }
-
-        $userRole = getUserRole();
-        $userId = getUserId();
-
-        // Get all activities based on role
-        $builder = $this->activityModel->select('user_activity_logs.*, admin_users.full_name, admin_users.email')
-                                      ->join('admin_users', 'admin_users.id = user_activity_logs.user_id', 'left');
-
-        if (!in_array($userRole, ['superadmin', 'admin'])) {
-            $builder->where('user_activity_logs.user_id', $userId);
-        }
-
-        $activities = $builder->orderBy('user_activity_logs.created_at', 'DESC')->findAll();
-
-        // Set headers for CSV download
-        $filename = 'activity_logs_export_' . date('Y-m-d_H-i-s') . '.csv';
-        
-        header('Content-Type: text/csv');
-        header('Content-Disposition: attachment; filename="' . $filename . '"');
-        header('Cache-Control: must-revalidate, post-check=0, pre-check=0');
-        header('Expires: 0');
-
-        // Open output stream
-        $output = fopen('php://output', 'w');
-
-        // Write CSV headers
-        $headers = [
-            'ID',
-            'User Name',
-            'Email',
-            'Activity Type',
-            'Details',
-            'IP Address',
-            'User Agent',
-            'Date & Time'
-        ];
-        fputcsv($output, $headers);
-
-        // Write data rows
-        foreach ($activities as $activity) {
-            $row = [
-                $activity['id'],
-                $activity['full_name'] ?? 'Unknown User',
-                $activity['email'] ?? '',
-                ucfirst($activity['activity_type']),
-                $activity['details'],
-                $activity['ip_address'],
-                $activity['user_agent'],
-                $activity['created_at']
-            ];
-            fputcsv($output, $row);
-        }
-
-        fclose($output);
-        exit;
     }
 
     private function getActivityStats($userRole, $userId)

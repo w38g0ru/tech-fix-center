@@ -236,12 +236,14 @@
                                        title="Edit">
                                         <i class="fas fa-edit"></i>
                                     </a>
-                                    <a href="<?= base_url('dashboard/bug-reports/delete/' . $report['id']) ?>"
-                                       onclick="return confirm('Are you sure you want to delete this bug report?')"
-                                       class="text-red-600 hover:text-red-900 p-2 rounded-lg hover:bg-red-50 transition-colors duration-200"
-                                       title="Delete">
-                                        <i class="fas fa-trash"></i>
-                                    </a>
+                                    <form action="<?= base_url('dashboard/bug-reports/delete/' . $report['id']) ?>" method="post" class="inline-flex" onsubmit="return confirm('Are you sure you want to delete this bug report?')">
+                                        <?= csrf_field() ?>
+                                        <button type="submit"
+                                           class="text-red-600 hover:text-red-900 p-2 rounded-lg hover:bg-red-50 transition-colors duration-200"
+                                           title="Delete">
+                                            <i class="fas fa-trash"></i>
+                                        </button>
+                                    </form>
                                 </div>
                             </td>
                         </tr>

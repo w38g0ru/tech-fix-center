@@ -21,19 +21,6 @@ return [
         'icon' => 'fas fa-users fa-lg mr-2'
     ],
 
-    // Management Section
-    [
-        'label' => 'Inventory',
-        'url' => 'dashboard/inventory',
-        'roles' => ['admin', 'user', 'technician'],
-        'icon' => 'fas fa-boxes fa-lg mr-2'
-    ],
-    [
-        'label' => 'Stock Management',
-        'url' => 'dashboard/movements',
-        'roles' => ['admin', 'technician'],
-        'icon' => 'fas fa-warehouse fa-lg mr-2'
-    ],
     [
         'label' => 'Reports',
         'url' => 'dashboard/reports',
@@ -52,18 +39,11 @@ return [
         'roles' => ['admin', 'technician'],
         'icon' => 'fas fa-shipping-fast fa-lg mr-2'
     ],
-    [
-        'label' => 'Parts Requests',
-        'url' => 'dashboard/parts-requests',
-        'roles' => ['admin', 'user', 'technician'],
-        'icon' => 'fas fa-tools fa-lg mr-2'
-    ],
-
     // Activity Logs
     [
         'label' => 'Activity Logs',
         'url' => 'dashboard/activity-logs',
-        'roles' => ['admin', 'technician', 'superadmin'],
+        'roles' => ['admin', 'superadmin'],
         'icon' => 'fas fa-history fa-lg mr-2'
     ],
 

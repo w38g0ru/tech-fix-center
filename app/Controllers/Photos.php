@@ -5,21 +5,18 @@ namespace App\Controllers;
 use App\Models\PhotoModel;
 use App\Models\JobModel;
 use App\Models\ReferredModel;
-use App\Models\InventoryItemModel;
 
 class Photos extends BaseController
 {
     protected $photoModel;
     protected $jobModel;
     protected $referredModel;
-    protected $inventoryModel;
 
     public function __construct()
     {
         $this->photoModel = new PhotoModel();
         $this->jobModel = new JobModel();
         $this->referredModel = new ReferredModel();
-        $this->inventoryModel = new InventoryItemModel();
 
         // Load auth helper
         helper(['auth', 'filesystem']);
@@ -55,17 +52,14 @@ class Photos extends BaseController
         $preSelectedType = $this->request->getGet('type');
         $preSelectedJobId = $this->request->getGet('job_id');
         $preSelectedReferredId = $this->request->getGet('referred_id');
-        $preSelectedInventoryId = $this->request->getGet('inventory_id');
 
         $data = [
             'title' => 'Upload Photoproof',
             'jobs' => $this->jobModel->getJobsWithDetails(), // Keep all for dropdown
             'referred' => $this->referredModel->findAll(), // Keep all for dropdown
-            'inventory' => $this->inventoryModel->findAll(), // Keep all for dropdown
             'preSelectedType' => $preSelectedType,
             'preSelectedJobId' => $preSelectedJobId,
-            'preSelectedReferredId' => $preSelectedReferredId,
-            'preSelectedInventoryId' => $preSelectedInventoryId
+            'preSelectedReferredId' => $preSelectedReferredId
         ];
 
         return view('dashboard/photos/upload', $data);
@@ -79,16 +73,14 @@ class Photos extends BaseController
 
         // Basic validation rules
         $rules = [
-            'photo_type' => 'required|in_list[Job,Dispatch,Received,Inventory]',
+            'photo_type' => 'required|in_list[Job,Dispatch,Received]',
             'description' => 'permit_empty|max_length[255]',
             'job_id' => 'permit_empty|is_natural_no_zero',
             'referred_id' => 'permit_empty|is_natural_no_zero',
-            'inventory_id' => 'permit_empty|is_natural_no_zero',
             'photos' => 'uploaded[photos]|max_size[photos,5120]|is_image[photos]'
         ];
 
         // Additional validation based on photo type
-        $inventoryId = $this->request->getPost('inventory_id');
         $errors = [];
         if ($photoType === 'Job' && empty($jobId)) {
             $errors['job_id'] = 'Job selection is required for Job photoproofs';
@@ -96,10 +88,6 @@ class Photos extends BaseController
         if (($photoType === 'Dispatch' || $photoType === 'Received') && empty($referredId)) {
             $errors['referred_id'] = 'Dispatch item selection is required for Dispatch/Received photoproofs';
         }
-        if ($photoType === 'Inventory' && empty($inventoryId)) {
-            $errors['inventory_id'] = 'Inventory item selection is required for Inventory photoproofs';
-        }
-
         if (!$this->validate($rules) || !empty($errors)) {
             $validationErrors = array_merge($this->validator->getErrors(), $errors);
             return redirect()->back()->withInput()->with('errors', $validationErrors);
@@ -132,7 +120,6 @@ class Photos extends BaseController
                         $photoData = [
                             'job_id' => $jobId,
                             'referred_id' => $referredId,
-                            'inventory_id' => $inventoryId,
                             'photo_type' => $photoType,
                             'file_name' => $newName,
                             'description' => $description,
@@ -186,36 +173,7 @@ class Photos extends BaseController
 
     public function serve($filename)
     {
-        // Sanitize filename to prevent directory traversal
-        $filename = basename($filename);
-        $filepath = WRITEPATH . 'uploads/photos/' . $filename;
-
-        if (!file_exists($filepath)) {
-            throw new \CodeIgniter\Exceptions\PageNotFoundException('Photo not found');
-        }
-
-        // Verify file is an image
-        $allowedExtensions = ['jpg', 'jpeg', 'png', 'gif', 'webp'];
-        $extension = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
-
-        if (!in_array($extension, $allowedExtensions)) {
-            throw new \CodeIgniter\Exceptions\PageNotFoundException('Invalid file type');
-        }
-
-        // Get file info
-        $finfo = finfo_open(FILEINFO_MIME_TYPE);
-        $mimeType = finfo_file($finfo, $filepath);
-        finfo_close($finfo);
-
-        // Set headers
-        $this->response->setHeader('Content-Type', $mimeType);
-        $this->response->setHeader('Content-Length', filesize($filepath));
-        $this->response->setHeader('Cache-Control', 'public, max-age=31536000');
-        $this->response->setHeader('Last-Modified', gmdate('D, d M Y H:i:s', filemtime($filepath)) . ' GMT');
-
-        // Output file
-        readfile($filepath);
-        exit;
+        return $this->servePrivateImage(WRITEPATH . 'uploads/photos', $filename);
     }
 
     public function delete($id)

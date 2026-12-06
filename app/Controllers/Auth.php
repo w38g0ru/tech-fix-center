@@ -65,14 +65,15 @@ class Auth extends BaseController
             'password' => 'required|min_length[6]|max_length[255]'
         ];
 
+        $submittedEmail = $this->request->getPost('email');
         if (!$this->validate($rules)) {
             $this->recordFailedAttempt($clientIP);
             return redirect()->back()
-                           ->withInput(['email' => $this->request->getPost('email')])
+                           ->with('login_email', is_string($submittedEmail) ? $submittedEmail : '')
                            ->with('errors', $this->validator->getErrors());
         }
 
-        $email = trim(strtolower($this->request->getPost('email')));
+        $email = trim(strtolower($submittedEmail));
         $password = $this->request->getPost('password');
         $remember = (bool) $this->request->getPost('remember');
 
@@ -81,6 +82,7 @@ class Auth extends BaseController
         if ($user) {
             $this->clearFailedAttempts($clientIP);
             setSecureSession($user, $remember);
+            service('security')->generateHash();
 
             // Set additional session data for access control
             session()->set('access_level', $user['role']);
@@ -96,20 +98,14 @@ class Auth extends BaseController
 
             log_login_activity($user['id'], "Successful login from IP: {$clientIP}");
 
-            $redirectUrl = $this->getRedirectUrl($user['role']);
-            $intendedUrl = session()->get('redirect_url');
-            if ($intendedUrl && filter_var($intendedUrl, FILTER_VALIDATE_URL)) {
-                session()->remove('redirect_url');
-                $redirectUrl = $intendedUrl;
-            }
-
             $userName = $user['name'] ?? $user['full_name'] ?? 'User';
-            return redirect()->to($redirectUrl)
+            return redirect()->to($this->getPostLoginRedirect($user['role']))
+                           ->withCookies()
                            ->with('success', 'Welcome back, ' . esc($userName) . '!');
         } else {
             $this->recordFailedAttempt($clientIP);
             return redirect()->back()
-                           ->withInput(['email' => $email])
+                           ->with('login_email', $email)
                            ->with('error', 'Invalid email address or password.');
         }
     }
@@ -250,7 +246,17 @@ class Auth extends BaseController
         return base_url($roleRedirects[$role] ?? 'dashboard');
     }
 
+    private function getPostLoginRedirect(string $role): string
+    {
+        $intendedUrl = session()->get('redirect_url');
+        session()->remove('redirect_url');
+        if (is_string($intendedUrl) && filter_var($intendedUrl, FILTER_VALIDATE_URL)
+            && str_starts_with($intendedUrl, rtrim(base_url(), '/') . '/')) {
+            return $intendedUrl;
+        }
 
+        return $this->getRedirectUrl($role);
+    }
 
     public function autoLogin()
     {
@@ -300,7 +306,9 @@ class Auth extends BaseController
 
             // Only create the service if configuration is valid
             $googleOAuth = new GoogleOAuthService();
-            $authUrl = $googleOAuth->getAuthUrl();
+            $state = bin2hex(random_bytes(32));
+            session()->setTempdata('google_oauth_state', $state, 600);
+            $authUrl = $googleOAuth->getAuthUrl($state);
 
             if (empty($authUrl)) {
                 throw new \Exception('Failed to generate Google OAuth URL');
@@ -321,6 +329,14 @@ class Auth extends BaseController
     public function callback()
     {
         try {
+            $state = $this->request->getGet('state');
+            $expectedState = session()->getTempdata('google_oauth_state');
+            session()->removeTempdata('google_oauth_state');
+            if (!is_string($state) || !is_string($expectedState) || !hash_equals($expectedState, $state)) {
+                return redirect()->to(base_url('auth/login'))
+                    ->with('error', 'Google sign-in could not be verified. Please try again.');
+            }
+
             $code = $this->request->getGet('code');
             $error = $this->request->getGet('error');
 
@@ -331,7 +347,7 @@ class Auth extends BaseController
                     ->with('error', 'Google authentication was cancelled or failed.');
             }
 
-            if (!$code) {
+            if (!is_string($code) || $code === '') {
                 return redirect()->to(base_url('auth/login'))
                     ->with('error', 'Invalid Google authentication response.');
             }
@@ -340,7 +356,7 @@ class Auth extends BaseController
             $googleOAuth = new GoogleOAuthService();
             $userInfo = $googleOAuth->handleCallback($code);
 
-            if (!$userInfo || !isset($userInfo['email'])) {
+            if (!$userInfo || empty($userInfo['email']) || ($userInfo['verified_email'] ?? false) !== true) {
                 log_message('error', 'Google OAuth: Failed to retrieve user information from Google');
                 return redirect()->to(base_url('auth/login'))
                     ->with('error', 'Failed to retrieve user information from Google.');
@@ -353,7 +369,6 @@ class Auth extends BaseController
 
             if (!$user) {
                 log_message('warning', 'Google OAuth attempt with non-existent email: ' . $userInfo['email']);
-                log_message('debug', 'Google OAuth: Available emails in database: ' . json_encode($this->adminUserModel->select('email')->findAll()));
                 return redirect()->to(base_url('auth/login'))
                     ->with('error', 'Your Google account (' . $userInfo['email'] . ') is not authorized to access this system. Please contact an administrator.');
             }
@@ -384,7 +399,9 @@ class Auth extends BaseController
                 'isLoggedIn' => true
             ];
 
+            setSecureSession($user);
             session()->set($sessionData);
+            service('security')->generateHash();
 
             // Update last login time
             $this->adminUserModel->update($user['id'], [
@@ -397,11 +414,9 @@ class Auth extends BaseController
             log_login_activity($user['id'], "Successful Google OAuth login from IP: {$clientIP}");
 
             // Redirect to intended URL or dashboard
-            $redirectUrl = session()->get('redirect_url') ?? $this->getRedirectUrl($user['role']);
-            session()->remove('redirect_url');
-
-            return redirect()->to($redirectUrl)
-                ->with('success', 'Welcome back, ' . ($user['full_name'] ?? $user['name']) . '! You have been logged in via Google.');
+            return redirect()->to($this->getPostLoginRedirect($user['role']))
+                ->withCookies()
+                ->with('success', 'Welcome back, ' . esc($user['full_name'] ?? $user['name']) . '! You have been logged in via Google.');
 
         } catch (\Exception $e) {
             log_message('error', 'Google OAuth callback error: ' . $e->getMessage());

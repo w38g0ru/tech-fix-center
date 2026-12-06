@@ -5,18 +5,15 @@ namespace App\Controllers;
 use App\Models\UserModel;
 use App\Models\AdminUserModel;
 use App\Models\JobModel;
-use App\Models\InventoryItemModel;
-use App\Models\InventoryMovementModel;
 use App\Models\ReferredModel;
 use App\Models\ServiceCenterModel;
+use CodeIgniter\I18n\Time;
 
 class Dashboard extends BaseController
 {
     protected $userModel;
     protected $adminUserModel;
     protected $jobModel;
-    protected $inventoryModel;
-    protected $movementModel;
     protected $referredModel;
     protected $serviceCenterModel;
 
@@ -25,8 +22,6 @@ class Dashboard extends BaseController
         $this->userModel = new UserModel();
         $this->adminUserModel = new AdminUserModel();
         $this->jobModel = new JobModel();
-        $this->inventoryModel = new InventoryItemModel();
-        $this->movementModel = new InventoryMovementModel();
         $this->referredModel = new ReferredModel();
         $this->serviceCenterModel = new ServiceCenterModel();
 
@@ -43,23 +38,14 @@ class Dashboard extends BaseController
         // Get comprehensive dashboard data
         $jobStats = $this->jobModel->getJobStats();
         $jobsRequiringAttention = $this->jobModel->getJobsRequiringAttention();
-        $referredStats = $this->referredModel->getReferredStats();
-
         $data = [
             'title' => 'Dashboard',
-            'userStats' => $this->userModel->getUserStats(),
             'jobStats' => $jobStats,
-            'inventoryStats' => $this->inventoryModel->getInventoryStats(),
-            'technicianStats' => $this->adminUserModel->getTechnicianStats(),
-            'referredStats' => $referredStats,
+            'deviceJobCounts' => $this->jobModel->getLastThirtyDaysDeviceJobCounts(Time::now(config('App')->appTimezone)),
             'recentJobs' => $this->jobModel->getRecentJobs(5),
-            'recentMovements' => $this->movementModel->getRecentMovements(5),
-            'lowStockItems' => $this->inventoryModel->getLowStockItems(5, 10),
-            'jobsRequiringAttention' => $jobsRequiringAttention,
             'overdueJobs' => $jobsRequiringAttention['overdue'] ?? [],
             'readyForDispatch' => $jobsRequiringAttention['ready_for_dispatch'] ?? [],
-            'jobsAtServiceCenters' => $this->jobModel->getJobsAtServiceCenters(),
-            'overdueFromServiceCenters' => $this->jobModel->getOverdueJobsFromServiceCenters()
+            'jobsAtServiceCenters' => $this->jobModel->getJobsAtServiceCenters()
         ];
 
         return view('dashboard/index', $data);
@@ -334,19 +320,6 @@ class Dashboard extends BaseController
         }
     }
 
-    public function userGuide()
-    {
-        // Check if user is logged in
-        if (!isLoggedIn()) {
-            return redirect()->to('/auth/login');
-        }
-
-        $data = ['title' => 'User Guide'];
-        return view('dashboard/user_guide', $data);
-    }
-
-
-
     public function profile()
     {
         // Check if user is logged in
@@ -356,17 +329,6 @@ class Dashboard extends BaseController
 
         $data = ['title' => 'Profile'];
         return view('dashboard/profile', $data);
-    }
-
-    public function settings()
-    {
-        // Check if user is logged in
-        if (!isLoggedIn()) {
-            return redirect()->to('/auth/login');
-        }
-
-        $data = ['title' => 'Settings'];
-        return view('dashboard/settings', $data);
     }
 
     /**

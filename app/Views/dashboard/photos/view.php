@@ -10,12 +10,14 @@
     <div class="flex space-x-2">
         <?php helper('auth'); ?>
         <?php if (canDeleteJob()): ?>
-            <a href="<?= base_url('dashboard/photos/delete/' . $photo['id']) ?>" 
-               onclick="return confirm('Are you sure you want to delete this photo?')"
-               class="inline-flex items-center px-4 py-2 bg-red-600 border border-transparent rounded-md font-semibold text-xs text-white uppercase tracking-widest hover:bg-red-700">
-                <i class="fas fa-trash mr-2"></i>
-                Delete Photo
-            </a>
+            <form action="<?= base_url('dashboard/photos/delete/' . $photo['id']) ?>" method="post" class="inline-flex" onsubmit="return confirm('Are you sure you want to delete this photo?')">
+                <?= csrf_field() ?>
+                <button type="submit"
+                   class="inline-flex items-center px-4 py-2 bg-red-600 border border-transparent rounded-md font-semibold text-xs text-white uppercase tracking-widest hover:bg-red-700">
+                    <i class="fas fa-trash mr-2"></i>
+                    Delete Photo
+                </button>
+            </form>
         <?php endif; ?>
         <a href="<?= base_url('dashboard/photos') ?>" 
            class="inline-flex items-center px-4 py-2 bg-gray-600 border border-transparent rounded-md font-semibold text-xs text-white uppercase tracking-widest hover:bg-gray-700">

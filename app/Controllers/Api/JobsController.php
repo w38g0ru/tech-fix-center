@@ -619,8 +619,8 @@ class JobsController extends ResourceController
             return false; // Cannot delete completed or in-progress jobs
         }
 
-        // Check if job has related data (photos, inventory movements)
-        if ($this->jobModel->hasPhotos($job['id']) || $this->jobModel->hasInventoryMovements($job['id'])) {
+        // Jobs with photoproofs cannot be deleted.
+        if ($this->jobModel->hasPhotos($job['id'])) {
             return false; // Cannot delete jobs with related data
         }
 

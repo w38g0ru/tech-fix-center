@@ -12,7 +12,7 @@ class PhotoModel extends Model
     protected $returnType = 'array';
     protected $useSoftDeletes = false;
     protected $protectFields = true;
-    protected $allowedFields = ['job_id', 'referred_id', 'inventory_id', 'photo_type', 'file_name', 'description', 'uploaded_at'];
+    protected $allowedFields = ['job_id', 'referred_id', 'photo_type', 'file_name', 'description', 'uploaded_at'];
 
     // Dates
     protected $useTimestamps = false;
@@ -25,7 +25,7 @@ class PhotoModel extends Model
     protected $validationRules = [
         'photo_type' => [
             'label' => 'Photo Type',
-            'rules' => 'required|in_list[Job,Dispatch,Received,Inventory]'
+            'rules' => 'required|in_list[Job,Dispatch,Received]'
         ],
         'file_name' => [
             'label' => 'File Name',
@@ -42,17 +42,13 @@ class PhotoModel extends Model
         'referred_id' => [
             'label' => 'Referred Job',
             'rules' => 'permit_empty|is_natural_no_zero'
-        ],
-        'inventory_id' => [
-            'label' => 'Inventory Item',
-            'rules' => 'permit_empty|is_natural_no_zero'
         ]
     ];
 
     protected $validationMessages = [
         'photo_type' => [
             'required' => 'Photo type is required',
-            'in_list' => 'Photo type must be Job, Dispatch, Received, or Inventory'
+            'in_list' => 'Photo type must be Job, Dispatch, or Received'
         ],
         'file_name' => [
             'required' => 'File name is required',
@@ -66,9 +62,6 @@ class PhotoModel extends Model
         ],
         'referred_id' => [
             'is_natural_no_zero' => 'Please select a valid referred job'
-        ],
-        'inventory_id' => [
-            'is_natural_no_zero' => 'Please select a valid inventory item'
         ]
     ];
 
@@ -117,21 +110,6 @@ class PhotoModel extends Model
     }
 
     /**
-     * Get photos by inventory ID
-     */
-    public function getPhotosByInventory($inventoryId, $perPage = null)
-    {
-        $builder = $this->where('inventory_id', $inventoryId)
-                    ->orderBy('uploaded_at', 'DESC');
-
-        if ($perPage !== null) {
-            return $builder->paginate($perPage);
-        }
-
-        return $builder->findAll();
-    }
-
-    /**
      * Get photos by type
      */
     public function getPhotosByType($type)
@@ -152,14 +130,10 @@ class PhotoModel extends Model
                              users.name as customer_name,
                              referred.customer_name as referred_customer,
                              referred.device_name as referred_device,
-                             referred.status as referred_status,
-                             inventory_items.device_name as inventory_device,
-                             inventory_items.brand as inventory_brand,
-                             inventory_items.model as inventory_model')
+                             referred.status as referred_status')
                     ->join('jobs', 'jobs.id = photos.job_id', 'left')
                     ->join('users', 'users.id = jobs.user_id', 'left')
                     ->join('referred', 'referred.id = photos.referred_id', 'left')
-                    ->join('inventory_items', 'inventory_items.id = photos.inventory_id', 'left')
                     ->orderBy('photos.uploaded_at', 'DESC')
                     ->limit($limit)
                     ->findAll();
@@ -176,14 +150,10 @@ class PhotoModel extends Model
                              users.name as customer_name,
                              referred.customer_name as referred_customer,
                              referred.device_name as referred_device,
-                             referred.status as referred_status,
-                             inventory_items.device_name as inventory_device,
-                             inventory_items.brand as inventory_brand,
-                             inventory_items.model as inventory_model')
+                             referred.status as referred_status')
                     ->join('jobs', 'jobs.id = photos.job_id', 'left')
                     ->join('users', 'users.id = jobs.user_id', 'left')
                     ->join('referred', 'referred.id = photos.referred_id', 'left')
-                    ->join('inventory_items', 'inventory_items.id = photos.inventory_id', 'left')
                     ->orderBy('photos.uploaded_at', 'DESC');
 
         if ($perPage !== null) {

@@ -128,23 +128,6 @@ class ServiceCenterModel extends Model
         return $builder->findAll();
     }
 
-    /**
-     * Get service centers with job counts
-     */
-    public function getServiceCentersWithJobCounts($perPage = null)
-    {
-        $builder = $this->select('service_centers.*, COUNT(jobs.id) as job_count')
-                    ->join('jobs', 'jobs.service_center_id = service_centers.id', 'left')
-                    ->groupBy('service_centers.id')
-                    ->orderBy('service_centers.name', 'ASC');
-
-        if ($perPage !== null) {
-            return $builder->paginate($perPage);
-        }
-
-        return $builder->findAll();
-    }
-
     // ========================================
     // RELATIONSHIP METHODS
     // ========================================

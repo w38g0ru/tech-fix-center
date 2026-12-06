@@ -3,6 +3,7 @@
 namespace App\Controllers;
 
 use CodeIgniter\Controller;
+use CodeIgniter\Exceptions\PageNotFoundException;
 use CodeIgniter\HTTP\CLIRequest;
 use CodeIgniter\HTTP\IncomingRequest;
 use CodeIgniter\HTTP\RequestInterface;
@@ -21,6 +22,8 @@ use Psr\Log\LoggerInterface;
  */
 abstract class BaseController extends Controller
 {
+    protected const PRIVATE_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
+
     /**
      * Instance of the main Request object.
      *
@@ -54,5 +57,32 @@ abstract class BaseController extends Controller
         // Preload any models, libraries, etc, here.
 
         // E.g.: $this->session = service('session');
+    }
+
+    protected function servePrivateImage(string $directory, string $filename): ResponseInterface
+    {
+        $root = realpath($directory);
+        $path = $root !== false && $filename === basename($filename)
+            ? realpath($root . DIRECTORY_SEPARATOR . $filename)
+            : false;
+        if ($path === false || dirname($path) !== $root || !is_file($path) || !is_readable($path)) {
+            throw PageNotFoundException::forPageNotFound();
+        }
+
+        $mimeType = (new \finfo(FILEINFO_MIME_TYPE))->file($path);
+        if (!in_array($mimeType, self::PRIVATE_IMAGE_TYPES, true)) {
+            throw PageNotFoundException::forPageNotFound();
+        }
+
+        $content = file_get_contents($path);
+        if ($content === false) {
+            throw PageNotFoundException::forPageNotFound();
+        }
+
+        return $this->response
+            ->setHeader('Content-Type', $mimeType)
+            ->setHeader('Cache-Control', 'private, no-store')
+            ->setHeader('X-Content-Type-Options', 'nosniff')
+            ->setBody($content);
     }
 }
