@@ -62,8 +62,8 @@ class Database extends Config
     public array $production = [
         'DSN'          => '',
         'hostname'     => 'localhost',
-        'username'     => '',
-        'password'     => '',
+        'username'     => 'tfcgaighat_db',
+        'password'     => 'tfcgaighat_password',
         'database'     => 'tfcgaighat_db',
         'DBDriver'     => 'MySQLi',
         'DBPrefix'     => '',
