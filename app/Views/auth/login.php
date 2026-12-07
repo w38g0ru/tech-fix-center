@@ -28,6 +28,16 @@ $config = config('App');
             </div>
             
             <!-- Alerts -->
+            <?php if ($databaseConnected): ?>
+                <p role="status" class="mb-4 rounded-md border border-green-200 bg-green-50 p-3 text-sm text-green-700">
+                    Database connected.
+                </p>
+            <?php else: ?>
+                <p role="alert" class="mb-4 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+                    Database unavailable. Please try again later.
+                </p>
+            <?php endif; ?>
+
             <?php if (session()->getFlashdata('error')): ?>
                 <div class="bg-red-50 border border-red-200 rounded-md p-3 mb-4">
                     <p class="text-sm text-red-700"><?= esc(session()->getFlashdata('error')) ?></p>

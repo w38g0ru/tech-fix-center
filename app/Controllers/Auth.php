@@ -4,6 +4,7 @@ namespace App\Controllers;
 
 use App\Models\AdminUserModel;
 use App\Libraries\GoogleOAuthService;
+use Config\Database;
 
 class Auth extends BaseController
 {
@@ -13,8 +14,27 @@ class Auth extends BaseController
 
     public function __construct()
     {
-        $this->adminUserModel = new AdminUserModel();
         helper(['form', 'url', 'auth', 'session', 'activity']);
+    }
+
+    private function adminUsers(): AdminUserModel
+    {
+        return $this->adminUserModel ??= new AdminUserModel();
+    }
+
+    private function isLoginDatabaseConnected(): bool
+    {
+        try {
+            if (Database::connect()->simpleQuery('SELECT 1') !== false) {
+                return true;
+            }
+
+            log_message('error', 'Login database connection check returned a failed query.');
+        } catch (\Throwable $e) {
+            log_message('error', 'Login database connection check failed: {message}', ['message' => $e->getMessage()]);
+        }
+
+        return false;
     }
 
     /**
@@ -34,7 +54,8 @@ class Auth extends BaseController
 
         $data = [
             'title' => 'Secure Login - TeknoPhix',
-            'meta_description' => 'Secure login portal for TeknoPhix staff and administrators'
+            'meta_description' => 'Secure login portal for TeknoPhix staff and administrators',
+            'databaseConnected' => $this->isLoginDatabaseConnected(),
         ];
 
         return view('auth/login', $data);
@@ -77,7 +98,28 @@ class Auth extends BaseController
         $password = $this->request->getPost('password');
         $remember = (bool) $this->request->getPost('remember');
 
-        $user = $this->verifyUserCredentials($email, $password);
+        if (!$this->isLoginDatabaseConnected()) {
+            return redirect()->to(base_url('auth/login'), 303)
+                ->withCookies()
+                ->with('login_email', $email)
+                ->with('error', 'Sign-in could not reach the database. Please try again.');
+        }
+
+        try {
+            $user = $this->verifyUserCredentials($email, $password);
+            if ($user && !$this->adminUsers()->update($user['id'], [
+                'last_login' => date('Y-m-d H:i:s'),
+                'updated_at' => date('Y-m-d H:i:s')
+            ])) {
+                log_message('error', 'Could not update the last login time.');
+            }
+        } catch (\Throwable $e) {
+            log_message('error', 'Login database operation failed: {message}', ['message' => $e->getMessage()]);
+            return redirect()->to(base_url('auth/login'), 303)
+                ->withCookies()
+                ->with('login_email', $email)
+                ->with('error', 'Sign-in could not access the database. Please try again.');
+        }
 
         if ($user) {
             $this->clearFailedAttempts($clientIP);
@@ -90,11 +132,6 @@ class Auth extends BaseController
             if ($remember) {
                 $this->setRememberMeCookie($user);
             }
-
-            $this->adminUserModel->update($user['id'], [
-                'last_login' => date('Y-m-d H:i:s'),
-                'updated_at' => date('Y-m-d H:i:s')
-            ]);
 
             log_login_activity($user['id'], "Successful login from IP: {$clientIP}");
 
@@ -141,7 +178,7 @@ class Auth extends BaseController
         }
 
         $email = $this->request->getPost('email');
-        $user = $this->adminUserModel->where('email', $email)->first();
+        $user = $this->adminUsers()->where('email', $email)->first();
 
         if ($user) {
             return redirect()->back()->with('success', 'Password reset instructions have been sent to your email.');
@@ -159,7 +196,7 @@ class Auth extends BaseController
 
     private function verifyUserCredentials($email, $password)
     {
-        $user = $this->adminUserModel->where('email', $email)
+        $user = $this->adminUsers()->where('email', $email)
                                    ->where('status', 'active')
                                    ->first();
 
@@ -268,7 +305,7 @@ class Auth extends BaseController
             $cookieData = json_decode($_COOKIE['remember_token'], true);
 
             if ($cookieData && isset($cookieData['user_id'])) {
-                $user = $this->adminUserModel->find($cookieData['user_id']);
+                $user = $this->adminUsers()->find($cookieData['user_id']);
 
                 if ($user && $user['status'] === 'active') {
                     $sessionData = [
@@ -365,7 +402,7 @@ class Auth extends BaseController
             log_message('info', 'Google OAuth: Retrieved user info for email: ' . $userInfo['email']);
 
             // Check if user exists in admin_user table
-            $user = $this->adminUserModel->where('email', $userInfo['email'])->first();
+            $user = $this->adminUsers()->where('email', $userInfo['email'])->first();
 
             if (!$user) {
                 log_message('warning', 'Google OAuth attempt with non-existent email: ' . $userInfo['email']);
@@ -404,7 +441,7 @@ class Auth extends BaseController
             service('security')->generateHash();
 
             // Update last login time
-            $this->adminUserModel->update($user['id'], [
+            $this->adminUsers()->update($user['id'], [
                 'last_login' => date('Y-m-d H:i:s'),
                 'google_id' => $userInfo['id'] // Store Google ID for future reference
             ]);
