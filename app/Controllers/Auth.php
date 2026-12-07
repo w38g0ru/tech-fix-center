@@ -54,8 +54,7 @@ class Auth extends BaseController
 
         $data = [
             'title' => 'Secure Login - TeknoPhix',
-            'meta_description' => 'Secure login portal for TeknoPhix staff and administrators',
-            'databaseConnected' => $this->isLoginDatabaseConnected(),
+            'meta_description' => 'Secure login portal for TeknoPhix staff and administrators'
         ];
 
         return view('auth/login', $data);
