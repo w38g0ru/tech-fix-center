@@ -5,6 +5,11 @@ $menu = include APPPATH . 'Config/MenuConfig.php';
 $userRole = session('access_level') ?? session('role') ?? 'guest';
 $currentUri = trim(uri_string(), '/');
 $displayName = session('name') ?: session('user_name') ?: 'Account';
+$dashboardStylesheetUrl = base_url('css/dashboard.css');
+$dashboardStylesheetPath = FCPATH . 'css/dashboard.css';
+if (is_file($dashboardStylesheetPath)) {
+    $dashboardStylesheetUrl .= '?v=' . filemtime($dashboardStylesheetPath);
+}
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -14,7 +19,7 @@ $displayName = session('name') ?: session('user_name') ?: 'Account';
   <meta name="theme-color" content="#ffffff">
   <title><?= esc($pageTitle) ?> - <?= esc($config->appShortName) ?></title>
   <link rel="icon" href="<?= base_url('images/favicon.ico') ?>">
-  <link rel="stylesheet" href="<?= base_url('css/dashboard.css') ?>?v=<?= filemtime(FCPATH . 'css/dashboard.css') ?>">
+  <link rel="stylesheet" href="<?= esc($dashboardStylesheetUrl, 'attr') ?>">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
 </head>
 <body class="dashboard-shell">
