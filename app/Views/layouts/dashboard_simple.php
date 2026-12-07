@@ -14,7 +14,7 @@ $displayName = session('name') ?: session('user_name') ?: 'Account';
   <meta name="theme-color" content="#ffffff">
   <title><?= esc($pageTitle) ?> - <?= esc($config->appShortName) ?></title>
   <link rel="icon" href="<?= base_url('images/favicon.ico') ?>">
-  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="<?= esc(base_url('css/dashboard.css'), 'attr') ?>">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
 </head>
