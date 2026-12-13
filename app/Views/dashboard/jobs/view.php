@@ -114,11 +114,11 @@
                 <i class="fas fa-tasks text-orange-600 mr-2"></i>
                 Quick Status Update
             </h3>
-            <form action="<?= base_url('dashboard/jobs/updateStatus/' . $job['id']) ?>" method="POST" class="flex flex-col sm:flex-row items-start sm:items-center gap-4">
+            <form id="job-status-form" action="<?= base_url('dashboard/jobs/updateStatus/' . $job['id']) ?>" method="POST" class="flex flex-col sm:flex-row items-start sm:items-center gap-4">
                 <?= csrf_field() ?>
                 <div class="flex-1 w-full sm:w-auto">
                     <label for="status" class="block text-sm font-medium text-gray-700 mb-2">Current Status</label>
-                    <select name="status" id="status" class="w-full px-4 py-3 border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 bg-white">
+                    <select name="status" id="status" data-previous-status="<?= esc($job['status']) ?>" class="w-full px-4 py-3 border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 bg-white">
                         <option value="Pending" <?= $job['status'] === 'Pending' ? 'selected' : '' ?>>Pending</option>
                         <option value="In Progress" <?= $job['status'] === 'In Progress' ? 'selected' : '' ?>>In Progress</option>
                         <option value="Parts Pending" <?= $job['status'] === 'Parts Pending' ? 'selected' : '' ?>>Parts Pending</option>
@@ -343,5 +343,54 @@
         </div>
     </div>
 </div>
+
+<!-- Referral details are stored in referred; legacy referred rows remain supported. -->
+<div class="modal fade" id="serviceReferralModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <form id="service-referral-form" method="post" action="<?= base_url('dashboard/jobs/refer-to-service-center/' . $job['id']) ?>">
+                <?= csrf_field() ?>
+                <div class="modal-header"><h5 class="modal-title">Refer Job #<?= esc($job['id']) ?> to Service Center</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+                <div class="modal-body">
+                    <div id="referral-error" class="alert alert-danger d-none"></div>
+                    <div class="mb-3"><label class="form-label">Send to</label><select name="referral_type" id="referral_type" class="form-select" required><option value="">Select destination</option><option value="Local">Local Service Partner</option><option value="Company">Company Service Centre</option></select></div>
+                    <div class="mb-3"><label class="form-label">Service Centre</label><select name="service_center_id" class="form-select" required><option value="">Select service centre</option><?php foreach ($serviceCenters as $center): ?><option value="<?= esc($center['id']) ?>"><?= esc($center['name']) ?></option><?php endforeach; ?></select></div>
+                    <div id="company-fields" class="d-none"><div class="mb-3"><label class="form-label">Courier Number</label><input type="text" name="courier_number" id="courier_number" class="form-control" maxlength="100"></div><div class="mb-3"><label class="form-label">Status</label><select name="referral_status" id="referral_status" class="form-select"><option value="Sent to Company Service">Sent to Company Service</option><option value="Received from Company Service Centre">Received from Company Service Centre</option></select></div></div>
+                </div>
+                <div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button><button type="submit" class="btn btn-primary">Save Referral</button></div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+<script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+$(function () {
+    const status = $('#status');
+    const modal = bootstrap.Modal.getOrCreateInstance(document.getElementById('serviceReferralModal'));
+    status.on('change', function () {
+        if (this.value === 'Referred to Service Center') {
+            $('#referral-error').addClass('d-none').text('');
+            $('#referral_type').val(''); $('#company-fields').addClass('d-none');
+            modal.show();
+        }
+    });
+    $('#referral_type').on('change', function () {
+        const company = this.value === 'Company';
+        $('#company-fields').toggleClass('d-none', !company);
+        $('#courier_number').prop('required', company); $('#referral_status').prop('required', company);
+    });
+    $('#service-referral-form').on('submit', function (e) {
+        e.preventDefault();
+        const form = this, error = $('#referral-error');
+        $.ajax({url: form.action, method: 'POST', data: $(form).serialize(), dataType: 'json'})
+            .done(function (response) { if (response.success) window.location.reload(); else error.removeClass('d-none').text(response.message); })
+            .fail(function (xhr) { error.removeClass('d-none').text(xhr.responseJSON?.message || 'Could not save referral.'); });
+    });
+    $('#serviceReferralModal').on('hidden.bs.modal', function () { status.val(status.data('previous-status')); });
+});
+</script>
 
 <?= $this->endSection() ?>

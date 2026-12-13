@@ -309,11 +309,19 @@ class Referred extends BaseController
 
         $status = $this->request->getPost('status');
         
-        if (!in_array($status, ['Pending', 'Dispatched', 'Completed'])) {
+        $validStatuses = ['Pending', 'Dispatched', 'Completed', 'Sent to Local Partner', 'Sent to Company Service', 'Received from Company Service Centre'];
+        if (!in_array($status, $validStatuses, true)) {
             return redirect()->back()->with('error', 'Invalid status.');
         }
 
-        if ($this->referredModel->update($id, ['status' => $status])) {
+        $data = ['status' => $status];
+        if ($status === 'Received from Company Service Centre') {
+            $data['received_at'] = date('Y-m-d H:i:s');
+        }
+        if (in_array($status, ['Sent to Local Partner', 'Sent to Company Service'], true)) {
+            $data['sent_at'] = date('Y-m-d H:i:s');
+        }
+        if ($this->referredModel->update($id, $data)) {
             return redirect()->back()->with('success', 'Dispatch status updated successfully!');
         } else {
             return redirect()->back()->with('error', 'Failed to update dispatch status.');

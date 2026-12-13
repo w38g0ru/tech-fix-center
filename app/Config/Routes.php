@@ -57,6 +57,7 @@ $routes->group('dashboard', ['filter' => ['auth', 'csrf']], function($routes) {
     $routes->post('jobs/update/(:num)', 'Jobs::update/$1');
     $routes->post('jobs/delete/(:num)', 'Jobs::delete/$1');
     $routes->post('jobs/updateStatus/(:num)', 'Jobs::updateStatus/$1');
+    $routes->post('jobs/refer-to-service-center/(:num)', 'Jobs::referToServiceCenter/$1');
 
     // Reports Routes
     $routes->get('reports', 'Reports::index');

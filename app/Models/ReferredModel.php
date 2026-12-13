@@ -12,7 +12,11 @@ class ReferredModel extends Model
     protected $returnType = 'array';
     protected $useSoftDeletes = false;
     protected $protectFields = true;
-    protected $allowedFields = ['customer_name', 'customer_phone', 'device_name', 'problem_description', 'referred_to', 'service_center_id', 'status'];
+    protected $allowedFields = [
+        'job_id', 'customer_name', 'customer_phone', 'device_name', 'problem_description',
+        'referred_to', 'service_center_id', 'referral_type', 'courier_number', 'status',
+        'sent_at', 'received_at', 'created_at'
+    ];
 
     // Dates
     protected $useTimestamps = false;
@@ -23,9 +27,9 @@ class ReferredModel extends Model
 
     // Validation
     protected $validationRules = [
-        'customer_name' => [
+            'customer_name' => [
             'label' => 'Customer Name',
-            'rules' => 'required|min_length[2]|max_length[100]'
+                'rules' => 'permit_empty|min_length[2]|max_length[100]'
         ],
         'customer_phone' => [
             'label' => 'Customer Phone',
@@ -49,7 +53,7 @@ class ReferredModel extends Model
         ],
         'status' => [
             'label' => 'Status',
-            'rules' => 'required|in_list[Pending,Dispatched,Completed]'
+                'rules' => 'required|max_length[50]'
         ]
     ];
 
@@ -91,6 +95,34 @@ class ReferredModel extends Model
     protected $afterFind = [];
     protected $beforeDelete = [];
     protected $afterDelete = [];
+
+    public function getWithJobDetails(?string $status = null): array
+    {
+        $builder = $this->select("referred.*, jobs.id AS linked_job_id,
+                COALESCE(jobs.walk_in_customer_name, users.name, referred.customer_name) AS display_customer_name,
+                COALESCE(jobs.device_name, referred.device_name) AS display_device_name,
+                COALESCE(jobs.problem, referred.problem_description) AS display_problem,
+                service_centers.name AS service_center_name")
+            ->join('jobs', 'jobs.id = referred.job_id', 'left')
+            ->join('users', 'users.id = jobs.user_id', 'left')
+            ->join('service_centers', 'service_centers.id = referred.service_center_id', 'left')
+            ->orderBy('referred.created_at', 'DESC');
+
+        if ($status !== null && $status !== '') {
+            $builder->where('referred.status', $status);
+        }
+
+        return $builder->findAll();
+    }
+
+    public function markCompanyReceived(int $id): bool
+    {
+        return (bool) $this->where('id', $id)
+            ->where('referral_type', 'Company')
+            ->where('status', 'Sent to Company Service')
+            ->set(['status' => 'Received from Company Service Centre', 'received_at' => date('Y-m-d H:i:s')])
+            ->update();
+    }
 
     /**
      * Get referred items with photo count

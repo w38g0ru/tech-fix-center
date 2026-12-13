@@ -8,6 +8,7 @@ use App\Models\AdminUserModel;
 use App\Models\DeviceBrandModel;
 use App\Models\PhotoModel;
 use App\Models\ServiceCenterModel;
+use App\Models\ReferredModel;
 use App\Libraries\SmsService;
 use CodeIgniter\I18n\Time;
 
@@ -18,6 +19,7 @@ class Jobs extends BaseController
     protected $adminUserModel;
     protected $photoModel;
     protected $serviceCenterModel;
+    protected $referredModel;
     protected $smsService;
 
     public function __construct()
@@ -27,6 +29,7 @@ class Jobs extends BaseController
         $this->adminUserModel = new AdminUserModel();
         $this->photoModel = new PhotoModel();
         $this->serviceCenterModel = new ServiceCenterModel();
+        $this->referredModel = new ReferredModel();
         $this->smsService = new SmsService();
 
         // Load auth helper
@@ -342,7 +345,8 @@ class Jobs extends BaseController
 
         $data = [
             'title' => 'Job Details',
-            'job' => $job
+            'job' => $job,
+            'serviceCenters' => $this->serviceCenterModel->getActiveServiceCenters()
         ];
 
         return view('dashboard/jobs/view', $data);
@@ -492,6 +496,44 @@ class Jobs extends BaseController
         } else {
             return redirect()->back()->with('error', 'Failed to update job status.');
         }
+    }
+
+    public function referToServiceCenter(int $id)
+    {
+        $job = $this->jobModel->find($id);
+        if (!$job) return $this->response->setJSON(['success' => false, 'message' => 'Job not found.'])->setStatusCode(404);
+
+        $type = $this->request->getPost('referral_type');
+        $centerId = (int) $this->request->getPost('service_center_id');
+        $status = $type === 'Local' ? 'Sent to Local Partner' : $this->request->getPost('referral_status');
+        $courier = trim((string) $this->request->getPost('courier_number'));
+        $validStatuses = ['Sent to Local Partner', 'Sent to Company Service', 'Received from Company Service Centre'];
+
+        if (!in_array($type, ['Local', 'Company'], true) || !$centerId || !in_array($status, $validStatuses, true)) {
+            return $this->response->setJSON(['success' => false, 'message' => 'Please complete the referral fields.'])->setStatusCode(422);
+        }
+        if ($type === 'Company' && $courier === '') {
+            return $this->response->setJSON(['success' => false, 'message' => 'Courier number is required for company referrals.'])->setStatusCode(422);
+        }
+        if (!$this->serviceCenterModel->where('id', $centerId)->where('status', 'Active')->first()) {
+            return $this->response->setJSON(['success' => false, 'message' => 'Invalid service center.'])->setStatusCode(422);
+        }
+
+        $now = date('Y-m-d H:i:s');
+        $db = db_connect();
+        $db->transStart();
+        $this->jobModel->update($id, ['status' => 'Referred to Service Center', 'service_center_id' => $centerId, 'dispatch_type' => 'Service Center', 'dispatch_date' => date('Y-m-d')]);
+        $referralId = $this->referredModel->insert([
+            'job_id' => $id, 'referral_type' => $type, 'service_center_id' => $centerId,
+            'courier_number' => $type === 'Company' ? $courier : null, 'status' => $status,
+            'sent_at' => in_array($status, ['Sent to Local Partner', 'Sent to Company Service'], true) ? $now : null,
+            'received_at' => $status === 'Received from Company Service Centre' ? $now : null,
+            'created_at' => $now
+        ]);
+        $db->transComplete();
+
+        if (!$db->transStatus() || !$referralId) return $this->response->setJSON(['success' => false, 'message' => 'Could not save referral.'])->setStatusCode(500);
+        return $this->response->setJSON(['success' => true, 'message' => 'Job referred successfully.']);
     }
 
 
