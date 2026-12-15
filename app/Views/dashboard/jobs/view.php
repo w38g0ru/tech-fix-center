@@ -344,6 +344,22 @@
     </div>
 </div>
 
+<?php if (!empty($referrals)): ?>
+<div class="mb-6 rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
+    <h2 class="text-lg font-semibold text-slate-900">Service Center Workflow</h2>
+    <div class="mt-4 space-y-3">
+        <?php foreach ($referrals as $referral): ?>
+            <?php $received = str_starts_with((string) $referral['status'], 'Received'); $active = in_array($referral['status'], ['Sent to Local Partner', 'Sent to Company Service'], true); ?>
+            <div class="rounded border <?= $active ? 'border-amber-200 bg-amber-50' : 'border-slate-200 bg-slate-50' ?> p-3 text-sm">
+                <div class="flex flex-wrap items-center justify-between gap-2"><span class="font-semibold"><?= esc($referral['referral_type'] ?: 'Service Center') ?></span><span class="rounded-full bg-white px-2 py-1 text-xs font-semibold"><?= esc($referral['status']) ?></span></div>
+                <div class="mt-2 grid gap-1 text-xs text-slate-600 sm:grid-cols-4"><span>Created: <?= esc($referral['created_at'] ?: '—') ?></span><span>Sent: <?= esc($referral['sent_at'] ?: '—') ?></span><span>Received: <?= esc($referral['received_at'] ?: '—') ?></span><span><?= $active && $referral['sent_at'] ? esc(max(0, (int) floor((time() - strtotime($referral['sent_at'])) / 86400)) . ' waiting days') : ($received ? 'Returned' : 'Next action pending') ?></span></div>
+                <?php if ($active): ?><form class="mt-3 inline-block" method="post" action="<?= base_url('dashboard/referred/updateStatus/' . $referral['id']) ?>"><?= csrf_field() ?><input type="hidden" name="status" value="<?= esc($referral['referral_type'] === 'Local' ? 'Received from Local Partner' : 'Received from Company Service Centre') ?>"><button class="rounded bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white">Mark Received</button></form><?php elseif ($received): ?><a class="mt-3 inline-block rounded bg-green-600 px-3 py-1.5 text-xs font-semibold text-white" href="<?= base_url('dashboard/photos/upload?type=Received&referred_id=' . $referral['id']) ?>">Add Received Photo</a><?php endif; ?>
+            </div>
+        <?php endforeach; ?>
+    </div>
+</div>
+<?php endif; ?>
+
 <!-- Referral details are stored in referred; legacy referred rows remain supported. -->
 <div class="modal fade" id="serviceReferralModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
@@ -355,7 +371,7 @@
                     <div id="referral-error" class="alert alert-danger d-none"></div>
                     <div class="mb-3"><label class="form-label">Send to</label><select name="referral_type" id="referral_type" class="form-select" required><option value="">Select destination</option><option value="Local">Local Service Partner</option><option value="Company">Company Service Centre</option></select></div>
                     <div class="mb-3"><label class="form-label">Service Centre</label><select name="service_center_id" class="form-select" required><option value="">Select service centre</option><?php foreach ($serviceCenters as $center): ?><option value="<?= esc($center['id']) ?>"><?= esc($center['name']) ?></option><?php endforeach; ?></select></div>
-                    <div id="company-fields" class="d-none"><div class="mb-3"><label class="form-label">Courier Number</label><input type="text" name="courier_number" id="courier_number" class="form-control" maxlength="100"></div><div class="mb-3"><label class="form-label">Status</label><select name="referral_status" id="referral_status" class="form-select"><option value="Sent to Company Service">Sent to Company Service</option><option value="Received from Company Service Centre">Received from Company Service Centre</option></select></div></div>
+                    <div id="company-fields" class="d-none"><div class="mb-3"><label class="form-label">Courier Number</label><input type="text" name="courier_number" id="courier_number" class="form-control" maxlength="100"></div><p class="small text-muted mb-0">This referral is automatically marked as sent. Mark it received from the workflow timeline when it returns.</p></div>
                 </div>
                 <div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button><button type="submit" class="btn btn-primary">Save Referral</button></div>
             </form>

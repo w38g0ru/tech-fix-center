@@ -164,12 +164,12 @@
                             <div class="mt-3 space-y-3">
                                 <?php foreach ($referrals['items'] as $item):
                                     $active = in_array($item['status'], ['Sent to Local Partner', 'Sent to Company Service'], true);
-                                    $overdue = $active && $item['days_waiting'] > 7;
+                                    $overdue = !empty($item['overdue']);
                                     $statusLabel = $item['status'] === 'Sent to Local Partner'
                                         ? 'Active – Local'
                                         : ($item['status'] === 'Sent to Company Service'
                                             ? 'Active – Company'
-                                            : 'Returned/Received');
+                                            : (str_starts_with($item['status'], 'Received') ? 'Returned/Received' : $item['status']));
                                     $statusClass = $overdue ? 'bg-red-100 text-red-800' : ($item['status'] === 'Sent to Local Partner' ? 'bg-blue-100 text-blue-800' : ($item['status'] === 'Sent to Company Service' ? 'bg-orange-100 text-orange-800' : 'bg-green-100 text-green-800'));
                                 ?>
                                     <div class="rounded border border-slate-200 bg-white p-3 text-xs">
@@ -183,6 +183,9 @@
                                         <p class="mt-2 text-slate-600">Sent: <?= $item['sent_at'] ? esc(date('d M Y, h:i A', strtotime($item['sent_at']))) : '—' ?> · Waiting: <?= $item['days_waiting'] ?> day<?= $item['days_waiting'] == 1 ? '' : 's' ?></p>
                                         <?php if ($item['courier_number']): ?><p class="mt-1 text-slate-600">Courier: <?= esc($item['courier_number']) ?></p><?php endif; ?>
                                         <?php if ($item['received_at']): ?><p class="mt-1 text-green-700">Received: <?= esc(date('d M Y, h:i A', strtotime($item['received_at']))) ?></p><?php endif; ?>
+                                        <?php if (!empty($item['missing_courier'])): ?><p class="mt-1 font-semibold text-red-700">Courier number missing</p><?php endif; ?>
+                                        <?php $next = $active ? ($item['referral_type'] === 'Local' ? 'Received from Local Partner' : 'Received from Company Service Centre') : ($item['status'] === 'Received from Local Partner' || $item['status'] === 'Received from Company Service Centre' ? 'In Progress' : ($item['status'] === 'In Progress' ? 'Ready to Dispatch to Customer' : ($item['status'] === 'Ready to Dispatch to Customer' ? 'Completed' : null))); ?>
+                                        <?php if ($next): ?><form class="mt-2" method="post" action="<?= base_url('dashboard/referred/updateStatus/' . $item['referral_id']) ?>"><?= csrf_field() ?><input type="hidden" name="status" value="<?= esc($next) ?>"><button class="rounded bg-indigo-600 px-2 py-1 text-xs font-semibold text-white hover:bg-indigo-700"><?= esc($next === 'In Progress' ? 'Start Repair' : ($next === 'Ready to Dispatch to Customer' ? 'Ready for Customer' : ($next === 'Completed' ? 'Complete' : 'Mark Received'))) ?></button></form><?php endif; ?>
                                     </div>
                                 <?php endforeach; ?>
                             </div>

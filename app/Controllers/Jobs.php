@@ -346,7 +346,8 @@ class Jobs extends BaseController
         $data = [
             'title' => 'Job Details',
             'job' => $job,
-            'serviceCenters' => $this->serviceCenterModel->getActiveServiceCenters()
+            'serviceCenters' => $this->serviceCenterModel->getActiveServiceCenters(),
+            'referrals' => $this->referredModel->where('job_id', $id)->orderBy('created_at', 'DESC')->findAll()
         ];
 
         return view('dashboard/jobs/view', $data);
@@ -505,7 +506,7 @@ class Jobs extends BaseController
 
         $type = $this->request->getPost('referral_type');
         $centerId = (int) $this->request->getPost('service_center_id');
-        $status = $type === 'Local' ? 'Sent to Local Partner' : $this->request->getPost('referral_status');
+        $status = $type === 'Local' ? 'Sent to Local Partner' : 'Sent to Company Service';
         $courier = trim((string) $this->request->getPost('courier_number'));
         $validStatuses = ['Sent to Local Partner', 'Sent to Company Service', 'Received from Company Service Centre'];
 

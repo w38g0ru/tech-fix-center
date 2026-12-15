@@ -3,9 +3,18 @@
 namespace App\Models;
 
 use CodeIgniter\Model;
+use App\Models\JobModel;
 
 class ReferredModel extends Model
 {
+    public const SENT_LOCAL = 'Sent to Local Partner';
+    public const SENT_COMPANY = 'Sent to Company Service';
+    public const RECEIVED_LOCAL = 'Received from Local Partner';
+    public const RECEIVED_COMPANY = 'Received from Company Service Centre';
+    public const IN_PROGRESS = 'In Progress';
+    public const READY = 'Ready to Dispatch to Customer';
+    public const COMPLETED = 'Completed';
+
     protected $table = 'referred';
     protected $primaryKey = 'id';
     protected $useAutoIncrement = true;
@@ -117,11 +126,86 @@ class ReferredModel extends Model
 
     public function markCompanyReceived(int $id): bool
     {
-        return (bool) $this->where('id', $id)
-            ->where('referral_type', 'Company')
-            ->where('status', 'Sent to Company Service')
-            ->set(['status' => 'Received from Company Service Centre', 'received_at' => date('Y-m-d H:i:s')])
-            ->update();
+        $result = $this->transition($id, self::RECEIVED_COMPANY);
+        return $result['success'];
+    }
+
+    public static function statuses(): array
+    {
+        return ['Pending', self::SENT_LOCAL, self::SENT_COMPANY, self::RECEIVED_LOCAL,
+            self::RECEIVED_COMPANY, self::IN_PROGRESS, self::READY, self::COMPLETED,
+            'Dispatched']; // Dispatched is retained for legacy referrals.
+    }
+
+    public function transition(int $id, string $nextStatus): array
+    {
+        $referral = $this->find($id);
+        if (!$referral) return ['success' => false, 'message' => 'Referral not found.'];
+        if (!in_array($nextStatus, self::statuses(), true)) {
+            return ['success' => false, 'message' => 'Invalid referral status.'];
+        }
+
+        $current = (string) $referral['status'];
+        $type = $referral['referral_type'] ?? null;
+        $received = in_array($nextStatus, [self::RECEIVED_LOCAL, self::RECEIVED_COMPANY], true);
+        $sent = in_array($nextStatus, [self::SENT_LOCAL, self::SENT_COMPANY], true);
+        $allowed = match ($current) {
+            'Pending' => $sent,
+            self::SENT_LOCAL => $nextStatus === self::RECEIVED_LOCAL,
+            self::SENT_COMPANY => $nextStatus === self::RECEIVED_COMPANY,
+            self::RECEIVED_LOCAL, self::RECEIVED_COMPANY => in_array($nextStatus, [self::IN_PROGRESS, self::READY], true),
+            self::IN_PROGRESS => $nextStatus === self::READY,
+            self::READY => $nextStatus === self::COMPLETED,
+            default => false,
+        };
+        if (!$allowed) {
+            return ['success' => false, 'message' => "Invalid transition: {$current} → {$nextStatus}."];
+        }
+        if ($type === 'Local' && in_array($nextStatus, [self::SENT_COMPANY, self::RECEIVED_COMPANY], true)) {
+            return ['success' => false, 'message' => 'Local referrals must use the Local Partner workflow.'];
+        }
+        if ($type === 'Company' && in_array($nextStatus, [self::SENT_LOCAL, self::RECEIVED_LOCAL], true)) {
+            return ['success' => false, 'message' => 'Company referrals must use the Company Service workflow.'];
+        }
+
+        $db = db_connect();
+        $db->transStart();
+        $now = date('Y-m-d H:i:s');
+        $data = ['status' => $nextStatus];
+        if ($sent && empty($referral['sent_at'])) $data['sent_at'] = $now;
+        if ($received) $data['received_at'] = $referral['received_at'] ?: $now;
+        $updated = $this->update($id, $data);
+        $jobModel = new JobModel();
+        $job = $jobModel->find((int) $referral['job_id']);
+        if (!$job || !$updated) {
+            $db->transRollback();
+            return ['success' => false, 'message' => 'Could not synchronize the referral and job.'];
+        }
+
+        $jobData = [];
+        if ($sent) $jobData['status'] = 'Referred to Service Center';
+        if ($received && $this->allActiveReferralsReceived((int) $referral['job_id'])) {
+            $jobData['status'] = 'In Progress';
+            if (in_array('actual_return_date', $db->getFieldNames('jobs'), true)) $jobData['actual_return_date'] = date('Y-m-d');
+        }
+        if ($nextStatus === self::IN_PROGRESS) $jobData['status'] = 'In Progress';
+        if ($nextStatus === self::READY) $jobData['status'] = 'Ready to Dispatch to Customer';
+        if ($nextStatus === self::COMPLETED) $jobData['status'] = 'Completed';
+        if ($jobData && !$jobModel->update((int) $referral['job_id'], $jobData)) {
+            $db->transRollback();
+            return ['success' => false, 'message' => 'Referral saved but job synchronization failed.'];
+        }
+        $db->transComplete();
+        return $db->transStatus() ? ['success' => true] : ['success' => false, 'message' => 'Workflow transaction failed.'];
+    }
+
+    private function allActiveReferralsReceived(int $jobId): bool
+    {
+        $rows = $this->where('job_id', $jobId)->findAll();
+        foreach ($rows as $row) {
+            if (in_array($row['status'], [self::SENT_LOCAL, self::SENT_COMPANY], true)) return false;
+        }
+        return true;
     }
 
     /**
@@ -141,7 +225,8 @@ class ReferredModel extends Model
             ->whereIn('referred.status', [
                 'Sent to Local Partner',
                 'Sent to Company Service',
-                'Received from Company Service Centre'
+                'Received from Company Service Centre',
+                'Received from Local Partner'
             ])
             ->orderBy('referred.sent_at', 'DESC')
             ->orderBy('referred.created_at', 'DESC')
@@ -188,6 +273,8 @@ class ReferredModel extends Model
             $row['display_customer_name'] = $row['walk_in_customer_name']
                 ?: ($row['user_customer_name'] ?: $row['customer_name']);
             $row['days_waiting'] = $daysWaiting;
+            $row['overdue'] = $isActive && $daysWaiting > 7;
+            $row['missing_courier'] = $row['referral_type'] === 'Company' && empty($row['courier_number']);
             $workflow[$centerId]['items'][] = $row;
         }
 
