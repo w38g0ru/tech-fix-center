@@ -2,36 +2,49 @@
 
 <?= $this->section('content') ?>
 
-<div class="flex items-center justify-between mb-6">
-    <div>
-        <h1 class="text-2xl font-semibold text-gray-900">Job #<?= $job['id'] ?> Details</h1>
-        <p class="mt-1 text-sm text-gray-600">View complete job information</p>
-    </div>
-    <div class="flex items-center justify-end gap-2">
+<div class="bg-white rounded-lg shadow-sm border border-gray-200 p-4 sm:p-6 mb-6">
+    <div class="flex min-w-0 flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
+        <div class="flex min-w-0 items-start gap-3">
+            <div class="w-12 h-12 shrink-0 bg-primary-600 rounded-lg flex items-center justify-center">
+                <i class="fas fa-wrench text-white text-xl"></i>
+            </div>
+            <div class="min-w-0 flex-1">
+                <div class="flex flex-wrap items-center gap-2">
+                    <h1 class="text-xl sm:text-2xl font-semibold text-gray-900 [overflow-wrap:anywhere]">Job #<?= $job['id'] ?> Details</h1>
+                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-primary-100 text-primary-800">
+                        <i class="fas fa-wrench mr-1"></i>
+                        Repair Job
+                    </span>
+                </div>
+                <p class="text-sm text-gray-600">View complete job information</p>
+            </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 xl:justify-end">
         <a href="<?= base_url('dashboard/jobs/edit/' . $job['id']) ?>"
-           class="inline-flex items-center justify-center min-w-0 px-3 py-2 bg-primary-600 text-white text-sm font-medium rounded-lg hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 transition-colors duration-200"
+           class="inline-flex h-11 flex-1 sm:flex-none items-center justify-center min-w-0 px-4 py-2 bg-primary-600 text-white text-sm font-semibold rounded-lg hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 transition-all duration-200 shadow-sm"
            title="Edit Job">
             <i class="fas fa-edit text-sm"></i>
             <span class="hidden md:inline md:ml-2 whitespace-nowrap">Edit Job</span>
         </a>
         <a href="<?= base_url('dashboard/photos/upload?type=Job&job_id=' . $job['id']) ?>"
-           class="inline-flex items-center justify-center min-w-0 px-3 py-2 bg-green-600 text-white text-sm font-medium rounded-lg hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2 transition-colors duration-200"
+           class="inline-flex h-11 flex-1 sm:flex-none items-center justify-center min-w-0 px-4 py-2 bg-green-600 text-white text-sm font-semibold rounded-lg hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2 transition-all duration-200 shadow-sm"
            title="Add Photos">
             <i class="fas fa-camera-retro text-sm"></i>
             <span class="hidden md:inline md:ml-2 whitespace-nowrap">Add Photos</span>
         </a>
         <button onclick="window.print()"
-                class="inline-flex items-center justify-center min-w-0 px-3 py-2 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 transition-colors duration-200"
+                class="inline-flex h-11 flex-1 sm:flex-none items-center justify-center min-w-0 px-4 py-2 bg-blue-600 text-white text-sm font-semibold rounded-lg hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 transition-all duration-200 shadow-sm"
                 title="Print Job Details">
             <i class="fas fa-print text-sm"></i>
             <span class="hidden md:inline md:ml-2 whitespace-nowrap">Print</span>
         </button>
         <a href="<?= base_url('dashboard/jobs') ?>"
-           class="inline-flex items-center justify-center min-w-0 px-4 py-2 bg-gray-600 text-white text-sm font-semibold rounded-lg hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-gray-500 focus:ring-offset-2 transition-all duration-200 shadow-sm"
+           class="inline-flex h-11 flex-1 sm:flex-none items-center justify-center min-w-0 px-4 py-2 bg-gray-600 text-white text-sm font-semibold rounded-lg hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-gray-500 focus:ring-offset-2 transition-all duration-200 shadow-sm"
            title="Back to Jobs List">
             <i class="fas fa-arrow-left text-sm"></i>
             <span class="hidden md:inline md:ml-2 whitespace-nowrap">Back to Jobs</span>
         </a>
+        </div>
     </div>
 </div>
 
@@ -63,7 +76,7 @@
     <!-- Main Job Details -->
     <div class="lg:col-span-2 space-y-6">
         <!-- Job Information -->
-        <div class="bg-white shadow rounded-lg p-6">
+        <div class="bg-white rounded-lg p-6">
             <div class="flex items-center justify-between mb-4">
                 <h3 class="text-lg font-medium text-gray-900">Job Information</h3>
                 <span class="px-3 py-1 text-sm font-medium rounded-full <?= match($job['status']) {
@@ -97,7 +110,7 @@
         </div>
 
         <!-- Problem Description -->
-        <div class="bg-white shadow rounded-lg p-6">
+        <div class="bg-white rounded-lg p-6">
             <h3 class="text-lg font-medium text-gray-900 mb-4">Problem Description</h3>
             <div class="bg-gray-50 p-4 rounded-lg">
                 <?php if (!empty($job['problem'])): ?>
@@ -154,7 +167,7 @@
     <!-- Sidebar -->
     <div class="space-y-6">
         <!-- Customer Information -->
-        <div class="bg-white shadow rounded-lg p-6">
+        <div class="bg-white rounded-lg p-6">
             <h3 class="text-lg font-medium text-gray-900 mb-4">Customer Information</h3>
             <?php
             // Get proper customer display name
@@ -204,7 +217,7 @@
         </div>
 
         <!-- Dispatch Information -->
-        <div class="bg-white shadow rounded-lg p-6">
+        <div class="bg-white rounded-lg p-6">
             <h3 class="text-lg font-medium text-gray-900 mb-4">
                 <i class="fas fa-shipping-fast text-green-600 mr-2"></i>
                 Dispatch Information
@@ -265,7 +278,7 @@
         </div>
 
         <!-- Technician Information -->
-        <div class="bg-white shadow rounded-lg p-6">
+        <div class="bg-white rounded-lg p-6">
             <h3 class="text-lg font-medium text-gray-900 mb-4">Assigned Technician</h3>
             <?php if (!empty($job['technician_name'])): ?>
                 <div class="space-y-3">
@@ -347,7 +360,7 @@
 </div>
 
 <?php if (!empty($referrals)): ?>
-<div class="mb-6 rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
+<div class="mt-6 rounded-lg border border-slate-200 bg-white p-6">
     <h2 class="text-lg font-semibold text-slate-900">Service Center Workflow</h2>
     <div class="mt-4 space-y-3">
         <?php foreach ($referrals as $referral): ?>
