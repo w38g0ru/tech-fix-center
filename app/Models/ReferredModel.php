@@ -125,6 +125,76 @@ class ReferredModel extends Model
     }
 
     /**
+     * Get referral workflow information grouped by service center.
+     * This uses the existing referred, jobs, users, and service_centers tables.
+     */
+    public function getServiceCenterWorkflow(): array
+    {
+        $rows = $this->select("referred.service_center_id, referred.id AS referral_id,
+                referred.job_id, referred.referral_type, referred.courier_number,
+                referred.status, referred.sent_at, referred.received_at,
+                referred.created_at, jobs.walk_in_customer_name,
+                users.name AS user_customer_name, jobs.device_name,
+                referred.customer_name, referred.sent_at AS workflow_sent_at")
+            ->join('jobs', 'jobs.id = referred.job_id', 'left')
+            ->join('users', 'users.id = jobs.user_id', 'left')
+            ->whereIn('referred.status', [
+                'Sent to Local Partner',
+                'Sent to Company Service',
+                'Received from Company Service Centre'
+            ])
+            ->orderBy('referred.sent_at', 'DESC')
+            ->orderBy('referred.created_at', 'DESC')
+            ->findAll();
+
+        $workflow = [];
+        foreach ($rows as $row) {
+            $centerId = (int) $row['service_center_id'];
+            if (!isset($workflow[$centerId])) {
+                $workflow[$centerId] = [
+                    'active_count' => 0,
+                    'local_count' => 0,
+                    'company_count' => 0,
+                    'latest_sent_at' => null,
+                    'overdue_count' => 0,
+                    'items' => []
+                ];
+            }
+
+            $isActive = in_array($row['status'], [
+                'Sent to Local Partner', 'Sent to Company Service'
+            ], true);
+            $sentAt = $row['sent_at'] ?: $row['created_at'];
+            $daysWaiting = $isActive && $sentAt
+                ? max(0, (int) floor((time() - strtotime($sentAt)) / 86400))
+                : 0;
+
+            if ($isActive) {
+                $workflow[$centerId]['active_count']++;
+                if ($row['status'] === 'Sent to Local Partner') {
+                    $workflow[$centerId]['local_count']++;
+                } else {
+                    $workflow[$centerId]['company_count']++;
+                }
+                if ($daysWaiting > 7) {
+                    $workflow[$centerId]['overdue_count']++;
+                }
+            }
+
+            if ($row['sent_at'] && (!$workflow[$centerId]['latest_sent_at'] || $row['sent_at'] > $workflow[$centerId]['latest_sent_at'])) {
+                $workflow[$centerId]['latest_sent_at'] = $row['sent_at'];
+            }
+
+            $row['display_customer_name'] = $row['walk_in_customer_name']
+                ?: ($row['user_customer_name'] ?: $row['customer_name']);
+            $row['days_waiting'] = $daysWaiting;
+            $workflow[$centerId]['items'][] = $row;
+        }
+
+        return $workflow;
+    }
+
+    /**
      * Get referred items with photo count
      */
     public function getReferredWithPhotos($perPage = null)

@@ -137,6 +137,59 @@
                     </div>
                 </dl>
 
+                <?php $referrals = $center['referral_workflow']; ?>
+                <div class="mt-4 rounded-lg border border-slate-200 bg-slate-50 p-3">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-xs font-semibold uppercase tracking-wide text-slate-600">Referral workflow</span>
+                        <?php if ($referrals['active_count'] > 0): ?>
+                            <span class="rounded-full bg-blue-100 px-2 py-1 text-xs font-bold text-blue-800">Active: <?= $referrals['active_count'] ?></span>
+                        <?php else: ?>
+                            <span class="text-xs text-slate-500">No active sent items</span>
+                        <?php endif; ?>
+                    </div>
+                    <div class="mt-2 flex flex-wrap gap-2 text-xs">
+                        <span class="rounded bg-blue-100 px-2 py-1 text-blue-800">Local: <?= $referrals['local_count'] ?></span>
+                        <span class="rounded bg-orange-100 px-2 py-1 text-orange-800">Company: <?= $referrals['company_count'] ?></span>
+                        <?php if ($referrals['overdue_count'] > 0): ?>
+                            <span class="rounded bg-red-100 px-2 py-1 font-semibold text-red-800">Overdue: <?= $referrals['overdue_count'] ?></span>
+                        <?php endif; ?>
+                    </div>
+                    <?php if ($referrals['latest_sent_at']): ?>
+                        <p class="mt-2 text-xs text-slate-500">Latest sent: <?= esc(date('d M Y, h:i A', strtotime($referrals['latest_sent_at']))) ?></p>
+                    <?php endif; ?>
+
+                    <?php if (!empty($referrals['items'])): ?>
+                        <details class="mt-3">
+                            <summary class="cursor-pointer text-sm font-semibold text-indigo-700">View referral details</summary>
+                            <div class="mt-3 space-y-3">
+                                <?php foreach ($referrals['items'] as $item):
+                                    $active = in_array($item['status'], ['Sent to Local Partner', 'Sent to Company Service'], true);
+                                    $overdue = $active && $item['days_waiting'] > 7;
+                                    $statusLabel = $item['status'] === 'Sent to Local Partner'
+                                        ? 'Active – Local'
+                                        : ($item['status'] === 'Sent to Company Service'
+                                            ? 'Active – Company'
+                                            : 'Returned/Received');
+                                    $statusClass = $overdue ? 'bg-red-100 text-red-800' : ($item['status'] === 'Sent to Local Partner' ? 'bg-blue-100 text-blue-800' : ($item['status'] === 'Sent to Company Service' ? 'bg-orange-100 text-orange-800' : 'bg-green-100 text-green-800'));
+                                ?>
+                                    <div class="rounded border border-slate-200 bg-white p-3 text-xs">
+                                        <div class="flex items-start justify-between gap-2">
+                                            <div>
+                                                <p class="font-semibold text-slate-900">Job #<?= esc($item['job_id'] ?: '—') ?> · <?= esc($item['display_customer_name'] ?: 'Unknown customer') ?></p>
+                                                <p class="mt-1 text-slate-600"><?= esc($item['device_name'] ?: 'Device not specified') ?></p>
+                                            </div>
+                                            <span class="rounded px-2 py-1 font-semibold <?= $statusClass ?>"><?= esc($statusLabel) ?></span>
+                                        </div>
+                                        <p class="mt-2 text-slate-600">Sent: <?= $item['sent_at'] ? esc(date('d M Y, h:i A', strtotime($item['sent_at']))) : '—' ?> · Waiting: <?= $item['days_waiting'] ?> day<?= $item['days_waiting'] == 1 ? '' : 's' ?></p>
+                                        <?php if ($item['courier_number']): ?><p class="mt-1 text-slate-600">Courier: <?= esc($item['courier_number']) ?></p><?php endif; ?>
+                                        <?php if ($item['received_at']): ?><p class="mt-1 text-green-700">Received: <?= esc(date('d M Y, h:i A', strtotime($item['received_at']))) ?></p><?php endif; ?>
+                                    </div>
+                                <?php endforeach; ?>
+                            </div>
+                        </details>
+                    <?php endif; ?>
+                </div>
+
                 <div class="directory-card-actions">
                     <a href="<?= base_url('dashboard/service-centers/edit/' . $center['id']) ?>"
                        aria-label="Edit <?= esc($center['name'], 'attr') ?>"

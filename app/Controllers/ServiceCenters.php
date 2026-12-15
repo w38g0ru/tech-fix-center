@@ -3,6 +3,7 @@
 namespace App\Controllers;
 
 use App\Models\ServiceCenterModel;
+use App\Models\ReferredModel;
 
 class ServiceCenters extends BaseController
 {
@@ -14,6 +15,19 @@ class ServiceCenters extends BaseController
         
         // Load auth helper
         helper('auth');
+    }
+
+    private function attachReferralWorkflow(array $serviceCenters): array
+    {
+        $workflow = (new ReferredModel())->getServiceCenterWorkflow();
+        foreach ($serviceCenters as &$serviceCenter) {
+            $serviceCenter['referral_workflow'] = $workflow[(int) $serviceCenter['id']] ?? [
+                'active_count' => 0, 'local_count' => 0, 'company_count' => 0,
+                'latest_sent_at' => null, 'overdue_count' => 0, 'items' => []
+            ];
+        }
+        unset($serviceCenter);
+        return $serviceCenters;
     }
 
     public function index()
@@ -30,6 +44,7 @@ class ServiceCenters extends BaseController
 
         $perPage = 20; // Items per page
         $serviceCenters = $this->serviceCenterModel->orderBy('name', 'ASC')->paginate($perPage);
+        $serviceCenters = $this->attachReferralWorkflow($serviceCenters);
 
         $data = [
             'title' => 'Service Centers',
@@ -250,6 +265,7 @@ class ServiceCenters extends BaseController
 
         $perPage = 20; // Items per page
         $serviceCenters = $this->serviceCenterModel->searchServiceCenters($search, $perPage);
+        $serviceCenters = $this->attachReferralWorkflow($serviceCenters);
 
         $data = [
             'title' => 'Search Results - Service Centers',
