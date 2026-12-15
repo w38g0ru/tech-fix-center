@@ -91,9 +91,9 @@
             </div>
             <div class="mt-4 divide-y divide-slate-100">
                 <?php if ($jobsAtServiceCenters): ?>
-                    <?php foreach (array_slice($jobsAtServiceCenters, 0, 4) as $job): ?>
+                    <?php foreach ($jobsAtServiceCenters as $job): ?>
                     <div class="flex items-center justify-between gap-4 py-3">
-                        <p class="min-w-0 truncate text-sm font-medium text-slate-900"><?= esc($job['device_name'] ?? 'Device') ?></p>
+                        <a href="<?= base_url('dashboard/jobs/view/' . $job['id']) ?>" class="min-w-0 truncate text-sm font-medium text-slate-900 hover:text-blue-700 hover:underline"><?= esc($job['device_name'] ?? 'Device') ?></a>
                         <span class="max-w-32 truncate text-xs text-slate-500"><?= esc($job['service_center_name'] ?? 'Service center') ?></span>
                     </div>
                     <?php endforeach; ?>

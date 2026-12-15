@@ -300,8 +300,9 @@
             <?php endif; ?>
         </div>
 
-        <!-- Job Actions -->
-        <div class="bg-white rounded-lg p-6 border-l-4 border-primary-500">
+        <!-- Job Actions removed per dashboard design. -->
+        <?php /* Job action controls intentionally removed. */ ?>
+        <?php /*
             <h3 class="text-lg font-semibold text-gray-900 mb-4 flex items-center">
                 <i class="fas fa-cogs text-primary-600 mr-2"></i>
                 Job Actions
@@ -341,6 +342,7 @@
                 </form>
             </div>
         </div>
+        */ ?>
     </div>
 </div>
 
